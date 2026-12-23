@@ -1,0 +1,58 @@
+"""These tests use a made-up height of 100, so they don't depend on climber.json."""
+
+import pytest
+
+from body import build_body, standing_reach_difference
+
+ONLY_HEIGHT = {
+    "height": 100,
+    "arm_span": None,
+    "standing_reach": None,
+    "hip_height": None,
+    "shoulder_height": None,
+}
+
+
+def test_estimates_are_used_when_values_are_null():
+    body = build_body(ONLY_HEIGHT)
+
+    assert body.shoulder_width == pytest.approx(20)
+    assert body.hip_width == pytest.approx(10)
+    assert body.arm_length == pytest.approx(40)  # (100 - 20) / 2
+    assert body.upper_arm == pytest.approx(16.8)  # 42% of 40
+    assert body.forearm == pytest.approx(23.2)  # 58% of 40
+    assert body.leg_length == pytest.approx(53)
+    assert body.thigh == pytest.approx(24.38)  # 46% of 53
+    assert body.lower_leg == pytest.approx(28.62)  # 54% of 53
+    assert body.torso == pytest.approx(28.8)  # 81.8 - 53
+
+
+def test_measured_values_replace_estimates():
+    body = build_body(
+        {**ONLY_HEIGHT, "arm_span": 110, "hip_height": 50, "shoulder_height": 80}
+    )
+
+    assert body.arm_length == pytest.approx(45)  # (110 - 20) / 2
+    assert body.leg_length == pytest.approx(50)
+    assert body.torso == pytest.approx(30)
+
+
+def test_one_measured_value_leaves_the_other_estimates_alone():
+    body = build_body({**ONLY_HEIGHT, "arm_span": 110})
+
+    assert body.arm_length == pytest.approx(45)
+    assert body.leg_length == pytest.approx(53)
+    assert body.torso == pytest.approx(28.8)
+
+
+def test_standing_reach_is_compared_but_does_not_change_the_body():
+    measurements = {**ONLY_HEIGHT, "standing_reach": 125}
+    body = build_body(measurements)
+
+    # The model reaches 81.8 + 40 = 121.8.
+    assert standing_reach_difference(measurements, body) == pytest.approx(3.2)
+    assert body == build_body(ONLY_HEIGHT)
+
+
+def test_no_difference_when_standing_reach_is_null():
+    assert standing_reach_difference(ONLY_HEIGHT, build_body(ONLY_HEIGHT)) is None
