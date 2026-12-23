@@ -1,0 +1,164 @@
+"""The climbing rules. No drawing here, so they can run thousands of times."""
+
+import json
+from dataclasses import dataclass, replace
+
+import numpy as np
+
+from pose import limb_roots
+
+HANDS = ("left_hand", "right_hand")
+FEET = ("left_foot", "right_foot")
+LIMBS = HANDS + FEET
+
+# The reasons for a fall.
+REACH = "reach"
+BALANCE = "balance"
+ENERGY = "energy"
+
+
+@dataclass(frozen=True)
+class Config:
+    starting_energy: float
+    move_cost: float  # paid for every move
+    stretch_cost: float  # paid on top, multiplied by the average stretch (0 to 1)
+    grid_step: float  # cm between the body positions we try
+    balance_margin: float  # cm the center of mass may be outside the holds
+
+
+@dataclass(frozen=True)
+class State:
+    """The hold id each limb is on (None = off the wall) and the energy left."""
+
+    left_hand: int | None
+    right_hand: int | None
+    left_foot: int | None
+    right_foot: int | None
+    energy: float
+
+
+@dataclass(frozen=True)
+class Move:
+    limb: str
+    hold: int
+
+
+@dataclass(frozen=True)
+class Position:
+    hip_center: tuple
+    stretch: float  # average of distance / limb length, from 0 to 1
+
+
+@dataclass(frozen=True)
+class MoveResult:
+    """Either a new state, or the reason for the fall. The other one is None."""
+
+    state: State | None
+    fall_reason: str | None
+
+
+def load_config(path):
+    with open(path, encoding="utf-8") as file:
+        return Config(**json.load(file))
+
+
+def start_state(wall, config):
+    return State(**wall.start, energy=config.starting_energy)
+
+
+def holds_in_use(state):
+    """Map each limb that is on the wall to its hold id."""
+    limbs = {limb: getattr(state, limb) for limb in LIMBS}
+    return {limb: hold for limb, hold in limbs.items() if hold is not None}
+
+
+def is_finished(state, wall):
+    return all(getattr(state, limb) == hold for limb, hold in wall.finish.items())
+
+
+def is_legal_move(state, move):
+    """A limb must go to a different hold, and only two hands may share one."""
+    for limb, hold in holds_in_use(state).items():
+        if hold == move.hold:
+            both_hands = limb in HANDS and move.limb in HANDS
+            if limb == move.limb or not both_hands:
+                return False
+    return True
+
+
+def find_position(state, body, wall, config):
+    """Find the allowed body position where the limbs are least stretched.
+
+    Returns (position, None), or (None, reason) if no position is allowed.
+    """
+    used = holds_in_use(state)
+    if len(used) < 2 or not any(hand in used for hand in HANDS):
+        return None, BALANCE
+
+    # x and y are tables with one entry per grid point. All the math below is
+    # done on every point at once, which is much faster than a Python loop.
+    # arange leaves out its end value, so a tiny extra bit includes the wall's edge.
+    step = config.grid_step
+    x, y = np.meshgrid(
+        np.arange(0, wall.width + 1e-9, step), np.arange(0, wall.height + 1e-9, step)
+    )
+    roots = limb_roots(body, (x, y))
+
+    allowed = np.full(x.shape, True)
+    total_stretch = np.zeros(x.shape)
+    for limb, hold in used.items():
+        hold_x, hold_y = wall.holds[hold]
+        root_x, root_y = roots[limb]
+        distance = np.hypot(root_x - hold_x, root_y - hold_y)
+
+        if limb in HANDS:
+            longest = body.arm_length
+            shortest = abs(body.upper_arm - body.forearm)
+        else:
+            longest = body.leg_length
+            shortest = abs(body.thigh - body.lower_leg)
+            allowed &= hold_y < y  # feet must be below the hips
+
+        # A fully folded limb still has some length, so a hold can be too close.
+        allowed &= (shortest <= distance) & (distance <= longest)
+        total_stretch += distance / longest
+
+    if not allowed.any():
+        return None, REACH
+
+    # Simplification: we use the hip midpoint's x as the center of mass. A real
+    # one depends on where the arms, legs and head are too.
+    center_of_mass_x = x
+    used_x = [wall.holds[hold][0] for hold in used.values()]
+    allowed &= center_of_mass_x >= min(used_x) - config.balance_margin
+    allowed &= center_of_mass_x <= max(used_x) + config.balance_margin
+    if not allowed.any():
+        return None, BALANCE
+
+    # Forbidden points get an infinite stretch, so they are never the smallest.
+    total_stretch[~allowed] = np.inf
+    best = np.unravel_index(total_stretch.argmin(), total_stretch.shape)
+    hip_center = (float(x[best]), float(y[best]))
+    return Position(hip_center, float(total_stretch[best]) / len(used)), None
+
+
+def try_move(state, move, body, wall, config):
+    """Move one limb to a hold. Returns the new state or the reason for the fall."""
+    if not is_legal_move(state, move):
+        raise ValueError(f"{move.limb} cannot use hold {move.hold}")
+
+    # First the climber has to stay on the wall without the moving limb.
+    lifted = replace(state, **{move.limb: None})
+    _, reason = find_position(lifted, body, wall, config)
+    if reason is not None:
+        return MoveResult(None, reason)
+
+    moved = replace(state, **{move.limb: move.hold})
+    position, reason = find_position(moved, body, wall, config)
+    if reason is not None:
+        return MoveResult(None, reason)
+
+    cost = config.move_cost + config.stretch_cost * position.stretch
+    if cost > state.energy:
+        return MoveResult(None, ENERGY)
+    return MoveResult(replace(moved, energy=state.energy - cost), None)

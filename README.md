@@ -2,7 +2,7 @@
 
 A 2D stick-figure climber tries a climbing wall, falls, and tries again. Over many generations, an evolutionary algorithm helps it climb better.
 
-**Status:** step 1 of 6. It draws the wall and a still climber on the start holds.
+**Status:** step 2 of 6. You can move the climber by hand, with reach, balance and energy rules.
 
 ## Run it
 
@@ -14,6 +14,16 @@ In PowerShell, from the project folder:
 ```
 
 Your measurements go in `climber.json`, in centimeters. A `null` value means "not measured yet", and an estimate based on height is used instead.
+
+Energy costs and the balance margin are in `config.json`.
+
+## Controls
+
+- Click a hand or foot, then click the hold it should move to.
+- If both hands share a hold, click it again to switch hands.
+- `Esc` deselects. `R` starts again.
+
+The goal is to get both hands on the red hold.
 
 ## Test it
 

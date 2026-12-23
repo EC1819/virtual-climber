@@ -4,7 +4,7 @@ A 2D stick-figure climber with the user's height tries a climbing wall, falls, a
 
 ## Steps
 
-Built one at a time, in this order. Next: step 2.
+Built one at a time, in this order. Next: step 3.
 
 1. Draw the wall and a still climber.
 2. Let the user move the climber by hand, with reach, balance and energy rules.

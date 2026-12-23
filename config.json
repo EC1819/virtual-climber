@@ -1,0 +1,7 @@
+{
+  "starting_energy": 100,
+  "move_cost": 5,
+  "stretch_cost": 10,
+  "grid_step": 5,
+  "balance_margin": 10
+}
