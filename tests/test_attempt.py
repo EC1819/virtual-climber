@@ -81,6 +81,8 @@ def test_a_finish_scores_above_1000():
     assert attempt.moves == tuple(CLIMB_TO_FINISH)
     assert attempt.score > 1000
     assert attempt.score == pytest.approx(1000 + attempt.state.energy)
+    # The feet end on holds 2 and 8, and both hands on hold 12.
+    assert attempt.best_height == (140 + 115 + 300 + 300) / 4
 
 
 def test_cache_gives_the_same_answers_as_find_position():

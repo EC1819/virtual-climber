@@ -1,0 +1,7 @@
+{
+  "generations": 100,
+  "population": 100,
+  "elites": 5,
+  "parents": 20,
+  "mutation_rate": 0.08
+}

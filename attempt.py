@@ -24,17 +24,19 @@ OUT_OF_MOVES = "out of moves"
 @dataclass(frozen=True)
 class Attempt:
     score: float
+    best_height: float  # the highest average hold height reached
     ending: str  # FINISHED, OUT_OF_MOVES, or the reason for the fall
     state: State  # the last state on the wall
     moves: tuple  # the moves that were played, including one that ended in a fall
 
 
+def random_move(rng, wall):
+    return Move(rng.choice(LIMBS), rng.choice(list(wall.holds)))
+
+
 def random_candidate(rng, wall):
     """A list of random moves. rng is a random.Random, so a seed can repeat it."""
-    holds = list(wall.holds)
-    return [
-        Move(rng.choice(LIMBS), rng.choice(holds)) for _ in range(CANDIDATE_LENGTH)
-    ]
+    return [random_move(rng, wall) for _ in range(CANDIDATE_LENGTH)]
 
 
 def average_hold_height(state, wall):
@@ -55,12 +57,14 @@ def run_attempt(candidate, body, wall, config, cache=None):
         played.append(move)
         result = try_move(state, move, body, wall, config, cache)
         if result.fall_reason is not None:
-            return Attempt(best_height, result.fall_reason, state, tuple(played))
+            return Attempt(
+                best_height, best_height, result.fall_reason, state, tuple(played)
+            )
 
         state = result.state
+        best_height = max(best_height, average_hold_height(state, wall))
         if is_finished(state, wall):
             score = FINISH_SCORE + state.energy
-            return Attempt(score, FINISHED, state, tuple(played))
-        best_height = max(best_height, average_hold_height(state, wall))
+            return Attempt(score, best_height, FINISHED, state, tuple(played))
 
-    return Attempt(best_height, OUT_OF_MOVES, state, tuple(played))
+    return Attempt(best_height, best_height, OUT_OF_MOVES, state, tuple(played))

@@ -2,7 +2,7 @@
 
 A 2D stick-figure climber tries a climbing wall, falls, and tries again. Over many generations, an evolutionary algorithm helps it climb better.
 
-**Status:** step 3 of 6. You can move the climber by hand, and measure how well random climbers do.
+**Status:** step 4 of 6. You can move the climber by hand, measure random climbers, and evolve better ones.
 
 ## Run it
 
@@ -34,6 +34,19 @@ The goal is to get both hands on the red hold.
 This runs 10,000 random climbers for each of the seeds 0 to 7, without opening a window. It prints the best score and the number of finishes per seed: the baseline that evolution has to beat.
 
 A score is the highest average height of the four holds in use, in centimeters. Finishing scores 1000 plus the energy left.
+
+## Evolution
+
+```
+.venv\Scripts\python run_evolution.py
+```
+
+This evolves climbers for each of the seeds 0 to 7, without opening a window. It prints which seeds finished and in which generation, and saves two files per seed in `results/`:
+
+- `seed_0.json`: the best score and best candidate of every generation, with the measurements and settings used.
+- `seed_0.png`: a chart of the progress, compared with random climbers.
+
+Running it again replaces those files. The settings are in `evolution.json`.
 
 ## Test it
 
