@@ -44,7 +44,7 @@ A score is the highest average height of the four holds in use, in centimeters. 
 This evolves climbers for each of the seeds 0 to 7, without opening a window. It prints which seeds finished and in which generation, and saves two files per seed in `results/`:
 
 - `seed_0.json`: the best score and best candidate of every generation, with the measurements and settings used.
-- `seed_0.png`: a chart of the progress, compared with random climbers.
+- `seed_0.png`: a chart with two panels. The top one shows the height reached before the first finish, compared with the best random climber. The bottom one shows the energy left from the first finish onward.
 
 Running it again replaces those files. The settings are in `evolution.json`.
 

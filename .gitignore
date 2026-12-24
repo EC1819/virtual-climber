@@ -221,3 +221,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Results of run_evolution.py: can be made again from the seeds, and contain my measurements
+results/

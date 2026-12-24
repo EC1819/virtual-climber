@@ -73,8 +73,10 @@ def main():
             RESULTS_FOLDER / f"seed_{seed}.png",
             seed,
             [generation.best_attempt.best_height for generation in history],
+            [generation.best_attempt.state.energy for generation in history],
             finish,
             random_best.best_height,
+            config.starting_energy,
         )
 
         if finish is None:
