@@ -30,6 +30,21 @@ def limb_roots(body, hip_center):
     }
 
 
+def solve_limb_outward(name, root, target, upper, lower):
+    """Place a limb so that its elbow or knee points away from the body.
+
+    There are two ways to bend, one on each side of the line from the root to
+    the target. For a left limb we want the joint furthest left, and for a right
+    limb the one furthest right.
+    """
+    options = [
+        solve_limb(root, target, upper, lower, bend) for bend in (BEND_LEFT, BEND_RIGHT)
+    ]
+    if name.startswith("left"):
+        return min(options, key=lambda limb: limb.joint[0])
+    return max(options, key=lambda limb: limb.joint[0])
+
+
 def build_pose(body, hip_center, targets):
     """Build a pose with an upright torso.
 
@@ -39,20 +54,14 @@ def build_pose(body, hip_center, targets):
     arm = (body.upper_arm, body.forearm)
     leg = (body.thigh, body.lower_leg)
 
-    # Elbows and knees bend outward. Arms reach up and legs reach down, so the
-    # "left of the line" side is swapped between the arm and leg of one side.
-    parts_and_bend = {
-        "left_hand": (*arm, BEND_LEFT),
-        "right_hand": (*arm, BEND_RIGHT),
-        "left_foot": (*leg, BEND_RIGHT),
-        "right_foot": (*leg, BEND_LEFT),
-    }
+    parts = {"left_hand": arm, "right_hand": arm, "left_foot": leg, "right_foot": leg}
 
     limbs = {}
     for name, root in limb_roots(body, hip_center).items():
-        upper, lower, bend = parts_and_bend[name]
+        upper, lower = parts[name]
         hanging = (root[0], root[1] - upper - lower)
-        limbs[name] = solve_limb(root, targets.get(name, hanging), upper, lower, bend)
+        target = targets.get(name, hanging)
+        limbs[name] = solve_limb_outward(name, root, target, upper, lower)
 
     x, hip_y = hip_center
     return Pose(hip_center, (x, hip_y + body.torso), limbs)
