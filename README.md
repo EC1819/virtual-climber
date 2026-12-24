@@ -13,7 +13,25 @@ In PowerShell, from the project folder:
 .venv\Scripts\python main.py
 ```
 
-Your measurements go in `climber.json`, in centimeters. A `null` value means "not measured yet", and an estimate based on height is used instead.
+## Use your own measurements
+
+Without any changes, the climber uses the measurements in `climber.example.json`. To use your own, copy that file and fill in the copy:
+
+```
+Copy-Item climber.example.json climber.json
+```
+
+All values are in centimeters, measured without shoes. Only `height` is required. Leave the others as `null` if you don't know them.
+
+- `height`: from the floor to the top of your head.
+- `arm_span`: from fingertip to fingertip, with your arms stretched out to the sides. Without it, your height is used.
+- `hip_height`: from the floor to your hip joint. Without it, it is estimated from your height.
+- `shoulder_height`: from the floor to your shoulder joint. Without it, it is estimated from your height.
+- `standing_reach`: from the floor to your fingertips, with one arm straight up. It doesn't change the climber. `main.py` only prints how far it is from the model's reach.
+
+The scripts print which of the two files they used. `replay.py` uses neither: it reads the measurements saved with the run. `climber.json` is in `.gitignore`, so your measurements stay on your computer. The files in `results/` contain a copy of them, and that folder is ignored too.
+
+## Settings
 
 The settings for energy, balance, leg folding and body position are in `config.json`.
 
@@ -66,7 +84,7 @@ After running the evolution, watch the best climber of any generation:
 .venv\Scripts\python run_comparison.py
 ```
 
-This makes the table below in about a minute. For each wall and each of the seeds 0 to 7, random climbers and evolution get the same number of attempts: 10,000.
+This makes the table below in about a minute. For each wall and each of the seeds 0 to 7, random climbers and evolution get the same number of attempts: 10,000. The table was made with `climber.example.json`. With other measurements, you will get other numbers.
 
 | Wall | Method | Seeds finished | Median first finish | Energy left | Best possible |
 |---|---|---|---|---|---|

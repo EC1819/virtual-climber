@@ -224,3 +224,6 @@ __marimo__/
 
 # Results of run_evolution.py: can be made again from the seeds, and contain my measurements
 results/
+
+# My real measurements. climber.example.json is the public version.
+/climber.json

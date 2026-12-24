@@ -5,7 +5,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from attempt import FINISHED
-from body import build_body, load_measurements
+from body import build_body, load_climber_measurements
 from chart import save_chart
 from evolution import evolve, load_evolution_config
 from rules import PositionCache, load_config
@@ -49,7 +49,7 @@ def save_results(path, seed, history, measurements, wall, config, settings):
 
 
 def main():
-    measurements = load_measurements(PROJECT_FOLDER / "climber.json")
+    measurements = load_climber_measurements(PROJECT_FOLDER)
     body = build_body(measurements)
     wall = load_wall(PROJECT_FOLDER / WALL_FILE)
     config = load_config(PROJECT_FOLDER / "config.json")

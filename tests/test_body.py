@@ -1,8 +1,10 @@
 """These tests use a made-up height of 100, so they don't depend on climber.json."""
 
+import json
+
 import pytest
 
-from body import build_body, standing_reach_difference
+from body import build_body, load_climber_measurements, standing_reach_difference
 
 ONLY_HEIGHT = {
     "height": 100,
@@ -56,3 +58,25 @@ def test_standing_reach_is_compared_but_does_not_change_the_body():
 
 def test_no_difference_when_standing_reach_is_null():
     assert standing_reach_difference(ONLY_HEIGHT, build_body(ONLY_HEIGHT)) is None
+
+
+def write_heights(folder, heights):
+    for name, height in heights.items():
+        text = json.dumps({**ONLY_HEIGHT, "height": height})
+        (folder / name).write_text(text, encoding="utf-8")
+
+
+def test_own_measurements_win_over_the_example(tmp_path, capsys):
+    write_heights(tmp_path, {"climber.json": 123, "climber.example.json": 100})
+
+    assert load_climber_measurements(tmp_path)["height"] == 123
+    # Only the file name is printed, nothing that was measured.
+    assert capsys.readouterr().out == "Using the measurements in climber.json\n"
+
+
+def test_example_is_used_without_own_measurements(tmp_path, capsys):
+    write_heights(tmp_path, {"climber.example.json": 100})
+
+    assert load_climber_measurements(tmp_path)["height"] == 100
+    printed = capsys.readouterr().out
+    assert printed == "Using the measurements in climber.example.json\n"

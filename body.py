@@ -25,7 +25,16 @@ class Body:
         return self.thigh + self.lower_leg
 
 
-def load_measurements(path):
+def load_climber_measurements(folder):
+    """Load climber.json from the folder, or the example if it does not exist.
+
+    climber.json holds real measurements and is not in Git. So this prints which
+    file was used, but never what is in it.
+    """
+    path = folder / "climber.json"
+    if not path.exists():
+        path = folder / "climber.example.json"
+    print(f"Using the measurements in {path.name}")
     with open(path, encoding="utf-8") as file:
         return json.load(file)
 

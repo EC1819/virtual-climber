@@ -7,7 +7,7 @@ from pathlib import Path
 from statistics import median
 
 from attempt import FINISHED
-from body import build_body, load_measurements
+from body import build_body, load_climber_measurements
 from evolution import evolve, load_evolution_config
 from rules import PositionCache, load_config
 from run_evolution import first_finish
@@ -78,7 +78,7 @@ def compare(wall_name, body, config, settings):
 
 
 def main():
-    body = build_body(load_measurements(PROJECT_FOLDER / "climber.json"))
+    body = build_body(load_climber_measurements(PROJECT_FOLDER))
     config = load_config(PROJECT_FOLDER / "config.json")
     settings = load_evolution_config(PROJECT_FOLDER / "evolution.json")
 

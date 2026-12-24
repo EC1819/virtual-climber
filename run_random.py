@@ -4,7 +4,7 @@ import random
 from pathlib import Path
 
 from attempt import FINISHED, random_candidate, run_attempt
-from body import build_body, load_measurements
+from body import build_body, load_climber_measurements
 from rules import PositionCache, load_config
 from wall import load_wall
 
@@ -28,7 +28,7 @@ def run_seed(seed, count, body, wall, config, cache):
 
 
 def main():
-    body = build_body(load_measurements(PROJECT_FOLDER / "climber.json"))
+    body = build_body(load_climber_measurements(PROJECT_FOLDER))
     wall = load_wall(PROJECT_FOLDER / "walls" / "wall_1.json")
     config = load_config(PROJECT_FOLDER / "config.json")
     # Every seed asks about the same wall, so they can all share one cache.
