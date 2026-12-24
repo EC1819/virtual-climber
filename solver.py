@@ -1,8 +1,11 @@
-"""Find the cheapest possible climb with Dijkstra's algorithm.
+"""Find the cheapest possible climb, and wasted energy, with Dijkstra's algorithm.
 
 Each set of four holds is a point. Each move that works is a link between two
 points, and its length is the energy the move costs. The best possible climb is
 then the shortest path from the start to a finish.
+
+cheapest_finish searches forward, from the start. energy_needed searches
+backward, from every finish, which answers the question for all points at once.
 """
 
 import heapq
@@ -17,6 +20,8 @@ from rules import (
     start_state,
     try_move,
 )
+
+MOST_WASTE = 30  # also used for a move after which the finish can't be reached
 
 
 @dataclass(frozen=True)
@@ -81,3 +86,72 @@ def rebuild_moves(state, arrived_by):
         state, move = arrived_by[state]
         moves.append(move)
     return tuple(reversed(moves))
+
+
+def reachable_moves(body, wall, config, cache=None):
+    """Every state the climber can get to, with the moves that work from it.
+
+    Energy is endless, as in cheapest_finish. The climb ends at a finish, so a
+    finished state has no moves.
+    """
+    if cache is None:
+        cache = PositionCache(body, wall, config)
+
+    start = replace(start_state(wall, config), energy=math.inf)
+    moves_from = {}  # state -> list of (move, new state, cost)
+    found = {start}
+    to_explore = [start]
+    while to_explore:
+        state = to_explore.pop()
+        if is_finished(state, wall):
+            moves_from[state] = []
+            continue
+
+        moves_from[state] = list(working_moves(state, body, wall, config, cache))
+        for _, new_state, _ in moves_from[state]:
+            if new_state not in found:
+                found.add(new_state)
+                to_explore.append(new_state)
+    return moves_from
+
+
+def energy_needed(moves_from, wall):
+    """The least energy still needed to finish, for every state that can finish.
+
+    moves_from comes from reachable_moves. States that cannot reach a finish are
+    left out of the answer.
+    """
+    # Turn every link around: which states lead to this one, and at what cost?
+    arrivals = {state: [] for state in moves_from}
+    for state, moves in moves_from.items():
+        for _, new_state, cost in moves:
+            arrivals[new_state].append((state, cost))
+
+    # Dijkstra again, but every finish is a starting point, and needs nothing.
+    needed = {state: 0.0 for state in moves_from if is_finished(state, wall)}
+    queue = [(0.0, number, state) for number, state in enumerate(needed)]
+    counter = len(queue)  # only breaks ties, as in cheapest_finish
+    handled = set()
+    while queue:
+        energy, _, state = heapq.heappop(queue)
+        if state in handled:
+            continue
+        handled.add(state)
+
+        for earlier_state, cost in arrivals[state]:
+            new_energy = cost + energy
+            if new_energy < needed.get(earlier_state, math.inf):
+                needed[earlier_state] = new_energy
+                heapq.heappush(queue, (new_energy, counter, earlier_state))
+                counter += 1
+    return needed
+
+
+def wasted_energy(state, new_state, cost, needed):
+    """How much more energy a move uses than the best move from the same state.
+
+    needed comes from energy_needed, and must include the state.
+    """
+    if new_state not in needed:
+        return MOST_WASTE
+    return min(cost + needed[new_state] - needed[state], MOST_WASTE)

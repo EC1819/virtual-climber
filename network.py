@@ -1,11 +1,12 @@
-"""The neural network that predicts whether a move will work."""
+"""The neural networks: does a move work, and how much energy does it waste?"""
 
 import torch
 from torch import nn
 
-from features import FEATURE_COUNT
+from features import FEATURE_COUNT, WASTE_FEATURE_COUNT
 
 HIDDEN_SIZE = 64
+WASTE_SCALE = 10  # the waste network predicts wasted energy divided by this
 
 
 class OutOfDateError(Exception):
@@ -45,10 +46,37 @@ class LogisticRegression(nn.Module):
         return self.layer(features).squeeze(1)
 
 
+class WasteNetwork(nn.Module):
+    """Two hidden layers. Takes 27 numbers per move and predicts wasted energy.
+
+    The answer is divided by WASTE_SCALE, because networks learn most easily when
+    their answers are around 1. predict_waste turns it back into energy.
+    """
+
+    def __init__(self):
+        super().__init__()
+        self.layers = nn.Sequential(
+            nn.Linear(WASTE_FEATURE_COUNT, HIDDEN_SIZE),
+            nn.ReLU(),
+            nn.Linear(HIDDEN_SIZE, HIDDEN_SIZE),
+            nn.ReLU(),
+            nn.Linear(HIDDEN_SIZE, 1),
+        )
+
+    def forward(self, features):
+        return self.layers(features).squeeze(1)
+
+
 def chance_works(network, features):
     """The chance (0 to 1) that each move works, according to the network."""
     with torch.no_grad():  # we are only asking, not learning
         return torch.sigmoid(network(features))
+
+
+def predict_waste(network, features):
+    """The energy each move wastes, according to a WasteNetwork."""
+    with torch.no_grad():
+        return network(features) * WASTE_SCALE
 
 
 def check_up_to_date(name, saved, current):
@@ -74,13 +102,16 @@ def save_network(path, network, measurements, config):
     )
 
 
-def load_network(path, measurements, config):
-    """Load a saved MoveNetwork. It must be for this body and these settings."""
+def load_network(path, measurements, config, kind=MoveNetwork):
+    """Load a saved network. It must be for this body and these settings.
+
+    kind is the class of the network that was saved.
+    """
     # weights_only means the file can hold numbers and text, but no code to run.
     saved = torch.load(path, weights_only=True)
     check_up_to_date(
         "The network", (saved["measurements"], saved["config"]), (measurements, config)
     )
-    network = MoveNetwork()
+    network = kind()
     network.load_state_dict(saved["weights"])
     return network

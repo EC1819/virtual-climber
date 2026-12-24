@@ -15,7 +15,7 @@ A 2D stick-figure climber with the user's height tries a climbing wall, falls, a
 
 A climber that gets one attempt on a wall it has never seen, using a small neural network.
 
-Built one at a time, in this order. Next: step 5.
+Built one at a time, in this order. Next: step 6.
 
 1. Random walls.
 2. Practice data: random moves labeled "worked" or "fell" by our rules.

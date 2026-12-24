@@ -10,7 +10,7 @@ from wall import Wall
 # tested on a wall it has practiced on.
 TRAINING_SEEDS = range(1000, 1500)
 VALIDATION_SEEDS = range(20000, 20130)
-TEST_SEEDS = range(30000, 30250)
+TEST_SEEDS = range(40000, 40250)
 
 WIDTH = 200
 HEIGHT = 340

@@ -1,12 +1,13 @@
-"""Describe a move with 22 numbers, for the neural network.
+"""Describe a move with numbers, for the neural networks.
 
-Training and climbing must both use move_features. If they described moves in
-different ways, the network would be asked questions it has never practiced.
+Training and climbing must both use these functions. If they described moves in
+different ways, a network would be asked questions it has never practiced.
 """
 
 from rules import LIMBS
 
 FEATURE_COUNT = 22
+WASTE_FEATURE_COUNT = 27
 CM_PER_METER = 100
 
 
@@ -35,6 +36,26 @@ def move_features(state, move, wall, hip_center):
         *offsets(current, hip_center),
         *offsets([target], hip_center),
         *(1.0 if limb == move.limb else 0.0 for limb in LIMBS),
+    ]
+
+
+def waste_features(state, move, wall, hip_center):
+    """The 27 numbers of a move for the network that predicts wasted energy.
+
+    Which way to go depends on where the finish is, so it adds to move_features:
+
+    -  2: x and y of the finish hold, from the hips
+    -  2: x and y of the finish hold, from the target hold
+    -  1: 1 if the target is the finish hold, otherwise 0
+    """
+    # On random walls, both hands finish on the same hold.
+    finish_hold = wall.finish["left_hand"]
+    finish = wall.holds[finish_hold]
+    return [
+        *move_features(state, move, wall, hip_center),
+        *offsets([finish], hip_center),
+        *offsets([finish], wall.holds[move.hold]),
+        1.0 if move.hold == finish_hold else 0.0,
     ]
 
 

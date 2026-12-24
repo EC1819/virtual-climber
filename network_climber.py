@@ -10,8 +10,8 @@ from dataclasses import dataclass, replace
 import torch
 
 from attempt import FINISH_SCORE, FINISHED, Attempt, average_hold_height
-from features import move_features
-from network import chance_works
+from features import move_features, waste_features
+from network import chance_works, predict_waste
 from rules import (
     LIMBS,
     PositionCache,
@@ -59,24 +59,46 @@ def highest_move(moves, situation):
     return max(moves, key=goodness)
 
 
+def confident_moves(network, confidence_level, situation):
+    """The moves the network is sure enough about.
+
+    If there are none, only the move that is most likely to work.
+    """
+    moves = situation.moves
+    features = [
+        move_features(situation.state, move, situation.wall, situation.hip_center)
+        for move in moves
+    ]
+    chances = chance_works(network, torch.tensor(features)).tolist()
+    confident = [
+        move for move, chance in zip(moves, chances) if chance >= confidence_level
+    ]
+    return confident or [moves[chances.index(max(chances))]]
+
+
 def network_chooser(network, confidence_level):
     """Choose the highest move that the network is sure enough about."""
 
     def choose(situation):
-        moves = situation.moves
+        moves = confident_moves(network, confidence_level, situation)
+        return highest_move(moves, situation)
+
+    return choose
+
+
+def lowest_waste_chooser(network, waste_network, confidence_level):
+    """Of the moves the first network is sure enough about, choose the one that
+    wastes the least energy according to the second network.
+    """
+
+    def choose(situation):
+        moves = confident_moves(network, confidence_level, situation)
         features = [
-            move_features(
-                situation.state, move, situation.wall, situation.hip_center
-            )
+            waste_features(situation.state, move, situation.wall, situation.hip_center)
             for move in moves
         ]
-        chances = chance_works(network, torch.tensor(features)).tolist()
-        confident = [
-            move for move, chance in zip(moves, chances) if chance >= confidence_level
-        ]
-        if confident:
-            return highest_move(confident, situation)
-        return moves[chances.index(max(chances))]
+        wastes = predict_waste(waste_network, torch.tensor(features)).tolist()
+        return moves[wastes.index(min(wastes))]
 
     return choose
 

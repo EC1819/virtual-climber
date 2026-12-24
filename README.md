@@ -2,7 +2,7 @@
 
 A 2D stick-figure climber tries a climbing wall, falls, and tries again. Over many generations, an evolutionary algorithm helps it climb better.
 
-**Status:** version one is finished. You can move the climber by hand, measure random climbers, evolve better ones, replay them, and compare them on four walls. Version two has started: a climber that gets one attempt on a wall it has never seen. So far it has random walls, practice data, a neural network that predicts whether a move works, and a climber that uses it.
+**Status:** version one is finished. You can move the climber by hand, measure random climbers, evolve better ones, replay them, and compare them on four walls. Version two has started: a climber that gets one attempt on a wall it has never seen. So far it has random walls, practice data, a neural network that predicts whether a move works, a second one that predicts how much energy a move wastes, and a climber that uses both.
 
 ## Run it
 
@@ -124,7 +124,9 @@ Version two uses random walls, split by seed so that no wall is in two groups:
 
 - training: seeds 1000 to 1499
 - validation: seeds 20000 to 20129
-- test: seeds 30000 to 30249
+- test: seeds 40000 to 40249
+
+The test group first used seeds 30000 to 30249. An early experiment outside this repository had already used those walls, so they were replaced before any climber here was tested on them.
 
 ```
 .venv\Scripts\python solve_walls.py
@@ -176,6 +178,45 @@ The script tries seven confidence levels on the 107 validation walls that can be
 | Highest safe move, **peeks at the real rules** | 103 | 0 | 1 | 3 |
 
 The last row is not a fair climber. It shows how far the height rule gets when it is never wrong about a move. The confidence level was chosen on these same walls, so 89 is a little flattering. The test walls have not been used yet.
+
+## The second network: wasting less energy
+
+```
+.venv\Scripts\python waste_data.py
+.venv\Scripts\python train_waste_network.py
+.venv\Scripts\python compare_rules.py
+```
+
+The most common failure above is running out of energy. So a second network predicts how much energy a move wastes: how much more the climb costs with this move than with the best move from the same position. The best move wastes 0. The solver works out the right answers, and anything above 30, or a move after which the finish can't be reached, counts as 30.
+
+- `waste_data.py` makes the examples from the training and validation walls in about four minutes, and saves them in `data/`.
+- `train_waste_network.py` trains the network three times, with seeds 0, 1 and 2, and saves all three in `models/`.
+- `compare_rules.py` compares two rules. The old rule plays the highest move the first network is sure about. The new rule plays the one with the lowest predicted waste. It saves the decision in `climbing.json`. Run it again after `compare_climbers.py`, which rewrites that file.
+
+Average error on the validation walls, in units of energy:
+
+| Method | Average error |
+|---|---|
+| Always answer 7.47, the average of the training data | 3.45 |
+| Network, seed 0 | 1.73 |
+| Network, seed 1 | 1.78 |
+| Network, seed 2 | 1.72 |
+
+Finishes on the 107 climbable validation walls:
+
+| Rule | Confidence level | Seed 0 | Seed 1 | Seed 2 | Average |
+|---|---|---|---|---|---|
+| Old | 0.95 | - | - | - | 89 |
+| New | 0.8 | 83 | 86 | 86 | 85.00 |
+| New | 0.9 | 90 | 91 | 86 | 89.00 |
+| **New** | **0.95** | 92 | 91 | 92 | **91.67** |
+| New | 0.98 | 89 | 88 | 90 | 89.00 |
+
+**The second network is kept**, at confidence level 0.95. The rule for this was fixed before seeing any results: take the level with the best average over the three seeds, and keep the network only if that average beats the old rule. Seed 0 is the one that is used, because that was also decided in advance.
+
+With seed 0 at that level, the climber runs out of energy on 9 walls instead of 12, and falls on 6, the same as before. On the 85 walls that both rules finish, it has 46.60 energy left on average instead of 42.18.
+
+The gain in finishes is small: 2.67 walls out of 107 on average, which could be partly luck. The new rule only beat the old one at one of the four levels, and both rules had their level chosen on these same walls. The test walls will give the fair answer.
 
 ## Test it
 
