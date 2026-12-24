@@ -174,6 +174,11 @@ class PositionCache:
         return self.answers[key]
 
 
+def move_cost(position, config):
+    """The energy a move costs, from the body position it ends in."""
+    return config.move_cost + config.bend_cost * position.bend
+
+
 def try_move(state, move, body, wall, config, cache=None):
     """Move one limb to a hold. Returns the new state or the reason for the fall.
 
@@ -196,7 +201,7 @@ def try_move(state, move, body, wall, config, cache=None):
     if reason is not None:
         return MoveResult(None, reason)
 
-    cost = config.move_cost + config.bend_cost * position.bend
+    cost = move_cost(position, config)
     if cost > state.energy:
         return MoveResult(None, ENERGY)
     return MoveResult(replace(moved, energy=state.energy - cost), None)
