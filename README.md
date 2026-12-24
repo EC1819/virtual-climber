@@ -84,16 +84,16 @@ After running the evolution, watch the best climber of any generation:
 .venv\Scripts\python run_comparison.py
 ```
 
-This makes the table below in about a minute. For each wall and each of the seeds 0 to 7, random climbers and evolution get the same number of attempts: 10,000. The table was made with `climber.example.json`. With other measurements, you will get other numbers.
+This makes the table below in about a minute. For each wall and each of the seeds 0 to 7, random climbers and evolution get the same number of attempts: 10,000. The table was made with my own measurements, which are not in this repository. With `climber.example.json` or your own, you will get other numbers.
 
 | Wall | Method | Seeds finished | Median first finish | Energy left | Best possible |
 |---|---|---|---|---|---|
-| wall_1 | random | 0 of 8 | - | - | 55.75 (6 moves) |
-| wall_1 | evolution | 8 of 8 | generation 20.5 | 49.92 to 55.31 | 55.75 (6 moves) |
-| wall_2 | random | 0 of 8 | - | - | 54.05 (7 moves) |
-| wall_2 | evolution | 8 of 8 | generation 21.5 | 38.18 to 52.66 | 54.05 (7 moves) |
-| wall_3 | random | 0 of 8 | - | - | 50.81 (7 moves) |
-| wall_3 | evolution | 8 of 8 | generation 17 | 40.61 to 50.56 | 50.81 (7 moves) |
+| wall_1 | random | 0 of 8 | - | - | 55.29 (6 moves) |
+| wall_1 | evolution | 6 of 8 | generation 19.5 | 46.34 to 54.09 | 55.29 (6 moves) |
+| wall_2 | random | 0 of 8 | - | - | 55.51 (6 moves) |
+| wall_2 | evolution | 8 of 8 | generation 22 | 44.36 to 51.07 | 55.51 (6 moves) |
+| wall_3 | random | 0 of 8 | - | - | 62.57 (5 moves) |
+| wall_3 | evolution | 8 of 8 | generation 15 | 42.31 to 61.39 | 62.57 (5 moves) |
 | wall_impossible | random | 0 of 8 | - | - | no finish exists |
 | wall_impossible | evolution | 0 of 8 | - | - | no finish exists |
 
@@ -106,10 +106,11 @@ This makes the table below in about a minute. For each wall and each of the seed
 
 - The model is 2D, with an upright torso. The hips stand in for the center of mass.
 - The energy costs are made up. They were not measured on real climbers.
-- Most body lengths are estimated from height.
+- Only part of the body is measured. For the table, height, arm span, hip height and shoulder height were measured. The shoulder width, the hip width, and how each arm and leg divides into two parts are still estimates.
 - The climber learns one wall at a time. What it learns on one wall does not help it on another.
 - Eight seeds per wall is a small sample.
-- The rules were adjusted while looking at wall 1, so walls 2 and 3 are the fairer test. No setting was changed after seeing these results.
+- The rules were adjusted while looking at wall 1, so walls 2 and 3 are the fairer test. No setting was changed after seeing the results.
+- The body measurements did change after the first results. The first table used lengths estimated from height, and this one uses measured lengths. Only the body changed, not the rules or the evolution settings.
 
 ## Test it
 
