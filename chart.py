@@ -1,4 +1,4 @@
-"""Draw the progress of one evolution run as an image file."""
+"""Draw charts of evolution and of training as image files."""
 
 from matplotlib.figure import Figure
 
@@ -81,3 +81,27 @@ def make_chart(seed, heights, energies, first_finish, random_height, starting_en
 def save_chart(path, *chart_values):
     """Make a chart and save it. Takes the same values as make_chart."""
     make_chart(*chart_values).savefig(path, dpi=150)
+
+
+def save_loss_chart(path, training_losses, validation_losses):
+    """Save a chart with the loss after every epoch. Lower is better."""
+    epochs = range(1, len(training_losses) + 1)
+    figure = Figure(figsize=(8, 4.5), layout="constrained")
+    axes = figure.subplots()
+    axes.plot(epochs, validation_losses, label="Validation", **LINE_STYLE)
+    axes.plot(
+        epochs, training_losses, color=QUIET_COLOR, linestyle="--", linewidth=2,
+        label="Training",
+    )
+
+    axes.set_title("Loss of the network after every epoch", loc="left")
+    axes.set_xlabel("Epoch")
+    axes.set_ylabel("Loss (lower is better)")
+    axes.set_ylim(bottom=0)
+    axes.set_xticks(epochs)
+    axes.grid(axis="y", color=GRID_COLOR)
+    axes.set_axisbelow(True)
+    axes.spines[["top", "right"]].set_visible(False)
+    axes.tick_params(colors=TEXT_COLOR)
+    axes.legend(loc="upper right", frameon=False, labelcolor=TEXT_COLOR)
+    figure.savefig(path, dpi=150)

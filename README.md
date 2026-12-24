@@ -2,7 +2,7 @@
 
 A 2D stick-figure climber tries a climbing wall, falls, and tries again. Over many generations, an evolutionary algorithm helps it climb better.
 
-**Status:** version one is finished. You can move the climber by hand, measure random climbers, evolve better ones, replay them, and compare them on four walls. Version two has started: a climber that gets one attempt on a wall it has never seen. So far it has random walls and practice data.
+**Status:** version one is finished. You can move the climber by hand, measure random climbers, evolve better ones, replay them, and compare them on four walls. Version two has started: a climber that gets one attempt on a wall it has never seen. So far it has random walls, practice data, and a neural network that predicts whether a move works.
 
 ## Run it
 
@@ -139,6 +139,24 @@ This finds the best possible climb on every validation and test wall, which take
 ```
 
 This tries 1,000 random moves on every training and validation wall, and saves them in `data/training.npz` and `data/validation.npz`. Each move is described by 22 numbers and labeled 1 if it worked, or 0 if the climber would fall. It takes about a minute. The test walls are not used.
+
+## The network
+
+```
+.venv\Scripts\python train_network.py
+```
+
+This trains a small PyTorch network on the practice data in about two minutes. It saves the network and a chart of the loss in `models/`. That folder is not in Git, because the network learns from the measurements in `climber.json`.
+
+Accuracy on the validation walls, which the network never trained on:
+
+| Method | Accuracy |
+|---|---|
+| Always answer "fell" | 64.3% |
+| Logistic regression | 76.3% |
+| Network | 97.9% |
+
+These numbers were made with my own measurements. With others, they will be a little different.
 
 ## Test it
 

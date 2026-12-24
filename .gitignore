@@ -230,3 +230,6 @@ results/
 
 # Practice data: large, can be made again from the seeds, and contains my measurements
 data/
+
+# Trained networks: can be made again, and learned from my measurements
+models/
