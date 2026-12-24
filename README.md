@@ -2,7 +2,7 @@
 
 A 2D stick-figure climber tries a climbing wall, falls, and tries again. Over many generations, an evolutionary algorithm helps it climb better.
 
-**Status:** version one is finished. You can move the climber by hand, measure random climbers, evolve better ones, replay them, and compare them on four walls. Version two has started: a climber that gets one attempt on a wall it has never seen. So far it has random walls, practice data, and a neural network that predicts whether a move works.
+**Status:** version one is finished. You can move the climber by hand, measure random climbers, evolve better ones, replay them, and compare them on four walls. Version two has started: a climber that gets one attempt on a wall it has never seen. So far it has random walls, practice data, a neural network that predicts whether a move works, and a climber that uses it.
 
 ## Run it
 
@@ -157,6 +157,25 @@ Accuracy on the validation walls, which the network never trained on:
 | Network | 97.9% |
 
 These numbers were made with my own measurements. With others, they will be a little different.
+
+## Climb with the network
+
+```
+.venv\Scripts\python compare_climbers.py
+```
+
+The climber gets one attempt per wall. At each position it asks the network which moves are likely to work. Among the moves the network is sure enough about, it picks the one that gains the most height. It never asks the rules about a move before playing it.
+
+The script tries seven confidence levels on the 107 validation walls that can be climbed, and saves the best one in `climbing.json`. Then it compares the climber with simple baselines:
+
+| Climber | Finished | Fell | Ran out of energy | No new moves |
+|---|---|---|---|---|
+| Network, confidence level 0.95 | 89 | 6 | 12 | 0 |
+| Random moves | 0 | 107 | 0 | 0 |
+| Highest move, no network | 0 | 107 | 0 | 0 |
+| Highest safe move, **peeks at the real rules** | 103 | 0 | 1 | 3 |
+
+The last row is not a fair climber. It shows how far the height rule gets when it is never wrong about a move. The confidence level was chosen on these same walls, so 89 is a little flattering. The test walls have not been used yet.
 
 ## Test it
 
