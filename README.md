@@ -113,7 +113,7 @@ This makes the table below in about a minute. For each wall and each of the seed
 - The model is 2D, with an upright torso. The hips stand in for the center of mass.
 - The energy costs are made up. They were not measured on real climbers.
 - Only part of the body is measured. For the table, height, arm span, hip height and shoulder height were measured. The shoulder width, the hip width, and how each arm and leg divides into two parts are still estimates.
-- The climber learns one wall at a time. What it learns on one wall does not help it on another.
+- Evolution learns one wall at a time. What it learns on one wall does not help it on another.
 - Eight seeds per wall is a small sample.
 - The rules were adjusted while looking at wall 1, so walls 2 and 3 are the fairer test. No setting was changed after seeing the results.
 - The body measurements did change after the first results. The first table used lengths estimated from height, and this one uses measured lengths. Only the body changed, not the rules or the evolution settings.
