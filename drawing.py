@@ -1,4 +1,7 @@
-"""The window: drawing, clicks and keys. This is the only file that uses pygame."""
+"""Draw the wall and climber, and the window for climbing by hand.
+
+Only this file and replay.py use pygame.
+"""
 
 import pygame
 
@@ -106,21 +109,32 @@ def draw_text(surface, text, x, y, size=22):
     return y + max(picture.get_height(), font.get_linesize())
 
 
-def draw_panel(surface, game):
-    x = surface.get_width() - PANEL_WIDTH
-    energy = game.state.energy
-    y = draw_text(surface, f"Energy: {energy:.1f}", x, MARGIN, 30)
+def panel_x(surface):
+    return surface.get_width() - PANEL_WIDTH
+
+
+def draw_energy(surface, energy, starting_energy, y):
+    """Draw the energy number and bar. Returns the y of the bar."""
+    x = panel_x(surface)
+    y = draw_text(surface, f"Energy: {energy:.1f}", x, y, 30)
 
     bar_width = PANEL_WIDTH - MARGIN
-    filled = round(bar_width * energy / game.config.starting_energy)
+    filled = round(bar_width * energy / starting_energy)
     pygame.draw.rect(surface, ENERGY_BACK_COLOR, (x, y, bar_width, 14))
     pygame.draw.rect(surface, ENERGY_COLOR, (x, y, filled, 14))
+    return y
 
-    draw_text(surface, game.message, x, y + 40, 26)
 
+def draw_help(surface, lines):
     y = surface.get_height() - 190
-    for text in HELP_LINES:
-        y = draw_text(surface, text, x, y)
+    for text in lines:
+        y = draw_text(surface, text, panel_x(surface), y)
+
+
+def draw_panel(surface, game):
+    y = draw_energy(surface, game.state.energy, game.config.starting_energy, MARGIN)
+    draw_text(surface, game.message, panel_x(surface), y + 40, 26)
+    draw_help(surface, HELP_LINES)
 
 
 def draw_game(surface, game):
@@ -140,14 +154,19 @@ def handle_event(event, game):
         game.deselect()
 
 
-def run(game):
-    """Open the window and play until the user closes it."""
+def open_window(wall):
     pygame.init()
     # SCALED shrinks the picture if the screen is too small for it.
     surface = pygame.display.set_mode(
-        window_size(game.wall), pygame.SCALED | pygame.RESIZABLE
+        window_size(wall), pygame.SCALED | pygame.RESIZABLE
     )
     pygame.display.set_caption("virtual-climber")
+    return surface
+
+
+def run(game):
+    """Open the window and play until the user closes it."""
+    surface = open_window(game.wall)
     clock = pygame.time.Clock()
 
     running = True

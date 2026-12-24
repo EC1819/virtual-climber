@@ -29,6 +29,11 @@ def limb_label(limb):
     return limb.replace("_", " ")
 
 
+def fall_message(move, reason):
+    tried = f"Tried: {limb_label(move.limb)} to hold {move.hold}."
+    return f"{FALL_MESSAGES[reason]} {tried}"
+
+
 class Game:
     def __init__(self, body, wall, config):
         self.body = body
@@ -89,8 +94,7 @@ class Game:
 
         if result.fall_reason is not None:
             self.over = True
-            attempt = f"Tried: {limb_label(move.limb)} to hold {hold}."
-            self.message = f"{FALL_MESSAGES[result.fall_reason]} {attempt}"
+            self.message = fall_message(move, result.fall_reason)
             return
 
         self.state = result.state

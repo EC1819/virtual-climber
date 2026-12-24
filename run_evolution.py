@@ -25,11 +25,11 @@ def first_finish(history):
     return None
 
 
-def save_results(path, seed, history, measurements, config, settings):
+def save_results(path, seed, history, measurements, wall, config, settings):
     """Save every generation's best candidate, and what is needed to replay it."""
     data = {
         "seed": seed,
-        "wall_file": WALL_FILE,
+        "wall": asdict(wall),
         "measurements": measurements,
         "config": asdict(config),
         "evolution": asdict(settings),
@@ -67,7 +67,7 @@ def main():
 
         save_results(
             RESULTS_FOLDER / f"seed_{seed}.json",
-            seed, history, measurements, config, settings,
+            seed, history, measurements, wall, config, settings,
         )
         save_chart(
             RESULTS_FOLDER / f"seed_{seed}.png",

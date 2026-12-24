@@ -15,8 +15,11 @@ class Wall:
 
 def load_wall(path):
     with open(path, encoding="utf-8") as file:
-        data = json.load(file)
+        return build_wall(json.load(file))
 
+
+def build_wall(data):
+    """Make a wall from the contents of a wall file or a saved run."""
     # JSON only allows text as keys, so turn the hold ids back into numbers.
     holds = {int(hold_id): (x, y) for hold_id, (x, y) in data["holds"].items()}
 
