@@ -88,6 +88,12 @@ def is_legal_move(state, move):
     return True
 
 
+def legal_moves(state, wall):
+    """Every move that is_legal_move allows. Some of them may end in a fall."""
+    moves = [Move(limb, hold) for limb in LIMBS for hold in wall.holds]
+    return [move for move in moves if is_legal_move(state, move)]
+
+
 def find_position(state, body, wall, config):
     """Find the best allowed body position: straight limbs, near the middle.
 

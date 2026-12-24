@@ -2,7 +2,7 @@
 
 A 2D stick-figure climber tries a climbing wall, falls, and tries again. Over many generations, an evolutionary algorithm helps it climb better.
 
-**Status:** version one is finished. You can move the climber by hand, measure random climbers, evolve better ones, replay them, and compare them on four walls. Version two has started: a climber that gets one attempt on a wall it has never seen. So far it has random walls.
+**Status:** version one is finished. You can move the climber by hand, measure random climbers, evolve better ones, replay them, and compare them on four walls. Version two has started: a climber that gets one attempt on a wall it has never seen. So far it has random walls and practice data.
 
 ## Run it
 
@@ -131,6 +131,14 @@ Version two uses random walls, split by seed so that no wall is in two groups:
 ```
 
 This finds the best possible climb on every validation and test wall, which takes a few minutes. It saves whether each wall can be climbed, and with how much energy left, in `results/random_walls.json`. Not every random wall can be climbed.
+
+## Practice data
+
+```
+.venv\Scripts\python practice_data.py
+```
+
+This tries 1,000 random moves on every training and validation wall, and saves them in `data/training.npz` and `data/validation.npz`. Each move is described by 22 numbers and labeled 1 if it worked, or 0 if the climber would fall. It takes about a minute. The test walls are not used.
 
 ## Test it
 

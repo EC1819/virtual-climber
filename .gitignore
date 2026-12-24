@@ -227,3 +227,6 @@ results/
 
 # My real measurements. climber.example.json is the public version.
 /climber.json
+
+# Practice data: large, can be made again from the seeds, and contains my measurements
+data/
