@@ -24,7 +24,13 @@ from wall import Wall, load_wall
 
 BODY = build_body({"height": 160.7})
 CONFIG = Config(
-    starting_energy=100, move_cost=5, stretch_cost=10, grid_step=5, balance_margin=10
+    starting_energy=100,
+    move_cost=5,
+    bend_cost=10,
+    grid_step=5,
+    balance_margin=10,
+    min_leg_fold=0.4,
+    centering_distance=50,
 )
 WALL = load_wall(Path(__file__).parent.parent / "walls" / "wall_1.json")
 START = start_state(WALL, CONFIG)
@@ -38,7 +44,7 @@ def test_start_position_is_allowed():
     position, reason = find_position(START, BODY, WALL, CONFIG)
 
     assert reason is None
-    assert position.hip_center == (100, 80)
+    assert position.hip_center == (100, 110)
 
 
 def test_a_move_that_works():
@@ -48,7 +54,7 @@ def test_a_move_that_works():
     assert result.state.left_hand == 6
     assert result.state.right_hand == START.right_hand
     position, _ = find_position(result.state, BODY, WALL, CONFIG)
-    assert result.state.energy == pytest.approx(100 - 5 - 10 * position.stretch)
+    assert result.state.energy == pytest.approx(100 - 5 - 10 * position.bend)
     assert START.left_hand == 2  # the old state is unchanged
 
 
@@ -81,7 +87,7 @@ def test_lifting_the_only_hand_is_a_balance_fall():
 
 
 def test_running_out_of_energy():
-    tired = replace(START, energy=5)  # enough for the base cost, not the stretch
+    tired = replace(START, energy=5)  # enough for the base cost, not the bend
     result = try_move(tired, Move("left_hand", 6), BODY, WALL, CONFIG)
 
     assert result.state is None
@@ -101,6 +107,32 @@ def test_hold_can_be_too_close():
     assert find_position(state, BODY, a_bit_higher, coarse)[0].hip_center == (80, 80)
 
 
+def test_leg_cannot_fold_past_the_limit():
+    # As above, (80, 80) is the only possible point, so the left hip is at
+    # (72, 80). The limit is 0.4 x leg length = 34.1 cm.
+    coarse = replace(CONFIG, grid_step=80)
+    state = State(1, None, 0, None, energy=100)
+
+    folded_too_far = make_wall({0: (72, 46.5), 1: (64, 150)})  # 33.5 cm away
+    assert find_position(state, BODY, folded_too_far, coarse) == (None, REACH)
+
+    just_enough_room = make_wall({0: (72, 45.5), 1: (64, 150)})  # 34.5 cm away
+    assert find_position(state, BODY, just_enough_room, coarse)[1] is None
+
+
+def test_centering_keeps_the_body_near_the_middle_of_its_holds():
+    # Both holds are at x = 100. Without centering, the straightest position is
+    # as far left as the 10 cm balance margin allows.
+    wall = make_wall({0: (100, 40), 1: (100, 220)})
+    state = State(1, None, 0, None, energy=100)
+
+    weak = replace(CONFIG, centering_distance=1_000_000)
+    strong = replace(CONFIG, centering_distance=1)
+
+    assert find_position(state, BODY, wall, weak)[0].hip_center[0] == 90
+    assert find_position(state, BODY, wall, strong)[0].hip_center[0] == 100
+
+
 def test_feet_must_be_below_the_hips():
     wall = make_wall({0: (100, 100), 1: (100, 40)})
     assert find_position(State(0, None, 1, None, 100), BODY, wall, CONFIG)[1] is None
@@ -118,10 +150,10 @@ def test_only_two_hands_may_share_a_hold():
 
 def test_climbing_to_the_finish():
     moves = [
-        Move("right_foot", 4),
+        Move("left_foot", 5),
+        Move("right_foot", 8),
         Move("left_hand", 6),
         Move("left_foot", 2),
-        Move("right_foot", 8),
         Move("right_hand", 12),
         Move("left_hand", 12),
     ]
@@ -133,4 +165,4 @@ def test_climbing_to_the_finish():
         state = result.state
 
     assert is_finished(state, WALL)
-    assert state.energy == pytest.approx(35.3, abs=0.1)
+    assert state.energy == pytest.approx(55.7, abs=0.1)

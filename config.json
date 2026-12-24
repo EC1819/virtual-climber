@@ -1,7 +1,9 @@
 {
   "starting_energy": 100,
   "move_cost": 5,
-  "stretch_cost": 10,
+  "bend_cost": 10,
   "grid_step": 5,
-  "balance_margin": 10
+  "balance_margin": 10,
+  "min_leg_fold": 0.4,
+  "centering_distance": 50
 }

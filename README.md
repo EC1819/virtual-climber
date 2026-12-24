@@ -15,7 +15,7 @@ In PowerShell, from the project folder:
 
 Your measurements go in `climber.json`, in centimeters. A `null` value means "not measured yet", and an estimate based on height is used instead.
 
-Energy costs and the balance margin are in `config.json`.
+The settings for energy, balance, leg folding and body position are in `config.json`.
 
 ## Controls
 

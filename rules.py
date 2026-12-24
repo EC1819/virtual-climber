@@ -21,9 +21,11 @@ ENERGY = "energy"
 class Config:
     starting_energy: float
     move_cost: float  # paid for every move
-    stretch_cost: float  # paid on top, multiplied by the average stretch (0 to 1)
+    bend_cost: float  # paid on top, multiplied by the average bend (0 to 1)
     grid_step: float  # cm between the body positions we try
     balance_margin: float  # cm the center of mass may be outside the holds
+    min_leg_fold: float  # closest a foot can get to its hip, as a part of leg length
+    centering_distance: float  # cm; smaller keeps the body closer to the middle
 
 
 @dataclass(frozen=True)
@@ -46,7 +48,7 @@ class Move:
 @dataclass(frozen=True)
 class Position:
     hip_center: tuple
-    stretch: float  # average of distance / limb length, from 0 to 1
+    bend: float  # average of 1 - distance / limb length; 0 means all limbs straight
 
 
 @dataclass(frozen=True)
@@ -87,7 +89,7 @@ def is_legal_move(state, move):
 
 
 def find_position(state, body, wall, config):
-    """Find the allowed body position where the limbs are least stretched.
+    """Find the best allowed body position: straight limbs, near the middle.
 
     Returns (position, None), or (None, reason) if no position is allowed.
     """
@@ -105,7 +107,7 @@ def find_position(state, body, wall, config):
     roots = limb_roots(body, (x, y))
 
     allowed = np.full(x.shape, True)
-    total_stretch = np.zeros(x.shape)
+    total_bend = np.zeros(x.shape)
     for limb, hold in used.items():
         hold_x, hold_y = wall.holds[hold]
         root_x, root_y = roots[limb]
@@ -116,12 +118,16 @@ def find_position(state, body, wall, config):
             shortest = abs(body.upper_arm - body.forearm)
         else:
             longest = body.leg_length
-            shortest = abs(body.thigh - body.lower_leg)
+            # A real knee stops long before the leg is folded flat.
+            shortest = max(
+                config.min_leg_fold * body.leg_length,
+                abs(body.thigh - body.lower_leg),
+            )
             allowed &= hold_y < y  # feet must be below the hips
 
         # A fully folded limb still has some length, so a hold can be too close.
         allowed &= (shortest <= distance) & (distance <= longest)
-        total_stretch += distance / longest
+        total_bend += 1 - distance / longest
 
     if not allowed.any():
         return None, REACH
@@ -135,11 +141,17 @@ def find_position(state, body, wall, config):
     if not allowed.any():
         return None, BALANCE
 
-    # Forbidden points get an infinite stretch, so they are never the smallest.
-    total_stretch[~allowed] = np.inf
-    best = np.unravel_index(total_stretch.argmin(), total_stretch.shape)
+    # Lower is better: straight limbs save energy, and squaring the distance from
+    # the middle makes small shifts nearly free but large ones expensive.
+    average_bend = total_bend / len(used)
+    middle = sum(used_x) / len(used_x)
+    score = average_bend + ((x - middle) / config.centering_distance) ** 2
+
+    # Forbidden points get an infinite score, so they are never the smallest.
+    score[~allowed] = np.inf
+    best = np.unravel_index(score.argmin(), score.shape)
     hip_center = (float(x[best]), float(y[best]))
-    return Position(hip_center, float(total_stretch[best]) / len(used)), None
+    return Position(hip_center, float(average_bend[best])), None
 
 
 def try_move(state, move, body, wall, config):
@@ -158,7 +170,7 @@ def try_move(state, move, body, wall, config):
     if reason is not None:
         return MoveResult(None, reason)
 
-    cost = config.move_cost + config.stretch_cost * position.stretch
+    cost = config.move_cost + config.bend_cost * position.bend
     if cost > state.energy:
         return MoveResult(None, ENERGY)
     return MoveResult(replace(moved, energy=state.energy - cost), None)
