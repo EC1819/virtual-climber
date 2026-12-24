@@ -1,0 +1,57 @@
+"""Make random walls from a seed, in three separate groups."""
+
+import math
+import random
+
+from rules import find_position, start_state
+from wall import Wall
+
+# A wall is known by its seed. The groups share no seeds, so a climber is never
+# tested on a wall it has practiced on.
+TRAINING_SEEDS = range(1000, 1500)
+VALIDATION_SEEDS = range(20000, 20130)
+TEST_SEEDS = range(30000, 30250)
+
+WIDTH = 200
+HEIGHT = 340
+FINISH_HOLD = 4
+MIN_HOLD_DISTANCE = 22  # cm; added holds must be further than this from all others
+
+
+def make_random_wall(seed):
+    """Make a wall from a seed. The same seed always gives the same wall.
+
+    Holds 0 to 3 are the start for the left foot, right foot, left hand and
+    right hand. Hold 4 is the finish for both hands.
+    """
+    rng = random.Random(seed)
+    center = rng.randint(60, 140)
+    holds = {
+        0: (center - rng.randint(12, 25), 30),
+        1: (center + rng.randint(12, 25), 30),
+        2: (center - rng.randint(10, 25), rng.randint(130, 149)),
+        3: (center + rng.randint(10, 25), rng.randint(130, 149)),
+        FINISH_HOLD: (rng.randint(40, 160), rng.randint(285, 310)),
+    }
+
+    # Try random places, and keep only those that are far enough from every hold.
+    # There is always room: even 14 holds cover only a small part of the wall.
+    hold_count = len(holds) + rng.randint(3, 9)
+    while len(holds) < hold_count:
+        place = (rng.randint(25, 175), rng.randint(60, 299))
+        if all(math.dist(place, hold) > MIN_HOLD_DISTANCE for hold in holds.values()):
+            holds[len(holds)] = place
+
+    return Wall(
+        width=WIDTH,
+        height=HEIGHT,
+        holds=holds,
+        start={"left_foot": 0, "right_foot": 1, "left_hand": 2, "right_hand": 3},
+        finish={"left_hand": FINISH_HOLD, "right_hand": FINISH_HOLD},
+    )
+
+
+def is_usable(wall, body, config):
+    """Whether the climber can hold the start position."""
+    position, _ = find_position(start_state(wall, config), body, wall, config)
+    return position is not None

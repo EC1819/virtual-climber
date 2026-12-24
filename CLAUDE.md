@@ -2,9 +2,7 @@
 
 A 2D stick-figure climber with the user's height tries a climbing wall, falls, and improves over generations using an evolutionary algorithm. The project's author is the only user for now.
 
-## Steps
-
-Built one at a time, in this order. All six are built.
+## Version one (finished)
 
 1. Draw the wall and a still climber.
 2. Let the user move the climber by hand, with reach, balance and energy rules.
@@ -13,11 +11,25 @@ Built one at a time, in this order. All six are built.
 5. Replay the best attempt of any generation.
 6. Fair tests against the baseline.
 
+## Version two
+
+A climber that gets one attempt on a wall it has never seen, using a small neural network.
+
+Built one at a time, in this order. Next: step 2.
+
+1. Random walls.
+2. Practice data: random moves labeled "worked" or "fell" by our rules.
+3. A PyTorch network that predicts whether a move will work.
+4. First climbs on new walls using that network.
+5. A second network that learns the best move, kept only if it helps.
+6. Fair test and replay.
+
+Random walls are split by seed into training, validation and test groups. Don't use the test walls to make choices before step 6.
+
 ## Not in this version
 
 - Photos
 - Video
-- Neural networks
 - 3D
 - A physics engine
 - Height or weight sliders

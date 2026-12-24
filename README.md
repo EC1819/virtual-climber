@@ -2,7 +2,7 @@
 
 A 2D stick-figure climber tries a climbing wall, falls, and tries again. Over many generations, an evolutionary algorithm helps it climb better.
 
-**Status:** all six steps are built. You can move the climber by hand, measure random climbers, evolve better ones, replay them, and compare them on four walls.
+**Status:** version one is finished. You can move the climber by hand, measure random climbers, evolve better ones, replay them, and compare them on four walls. Version two has started: a climber that gets one attempt on a wall it has never seen. So far it has random walls.
 
 ## Run it
 
@@ -42,6 +42,12 @@ The settings for energy, balance, leg folding and body position are in `config.j
 - `Esc` deselects. `R` starts again.
 
 The goal is to get both hands on the red hold.
+
+To climb a random wall instead of wall 1, give a seed. The same seed always makes the same wall:
+
+```
+.venv\Scripts\python main.py --seed 20000
+```
 
 ## Random climbers
 
@@ -111,6 +117,20 @@ This makes the table below in about a minute. For each wall and each of the seed
 - Eight seeds per wall is a small sample.
 - The rules were adjusted while looking at wall 1, so walls 2 and 3 are the fairer test. No setting was changed after seeing the results.
 - The body measurements did change after the first results. The first table used lengths estimated from height, and this one uses measured lengths. Only the body changed, not the rules or the evolution settings.
+
+## Random walls
+
+Version two uses random walls, split by seed so that no wall is in two groups:
+
+- training: seeds 1000 to 1499
+- validation: seeds 20000 to 20129
+- test: seeds 30000 to 30249
+
+```
+.venv\Scripts\python solve_walls.py
+```
+
+This finds the best possible climb on every validation and test wall, which takes a few minutes. It saves whether each wall can be climbed, and with how much energy left, in `results/random_walls.json`. Not every random wall can be climbed.
 
 ## Test it
 
