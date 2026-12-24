@@ -2,7 +2,7 @@
 
 A 2D stick-figure climber tries a climbing wall, falls, and tries again. Over many generations, an evolutionary algorithm helps it climb better.
 
-**Status:** version one is finished. You can move the climber by hand, measure random climbers, evolve better ones, replay them, and compare them on four walls. Version two has started: a climber that gets one attempt on a wall it has never seen. So far it has random walls, practice data, a neural network that predicts whether a move works, a second one that predicts how much energy a move wastes, and a climber that uses both.
+**Status:** both versions are finished. In version one you can move the climber by hand, measure random climbers, evolve better ones, replay them, and compare them on four walls. Version two is a climber that gets one attempt on a wall it has never seen, using two small neural networks. It finished 175 of 215 new walls (81%). See [the final test](#the-final-test).
 
 ## Run it
 
@@ -177,7 +177,7 @@ The script tries seven confidence levels on the 107 validation walls that can be
 | Highest move, no network | 0 | 107 | 0 | 0 |
 | Highest safe move, **peeks at the real rules** | 103 | 0 | 1 | 3 |
 
-The last row is not a fair climber. It shows how far the height rule gets when it is never wrong about a move. The confidence level was chosen on these same walls, so 89 is a little flattering. The test walls have not been used yet.
+The last row is not a fair climber. It shows how far the height rule gets when it is never wrong about a move. The confidence level was chosen on these same walls, so 89 is a little flattering.
 
 ## The second network: wasting less energy
 
@@ -216,7 +216,54 @@ Finishes on the 107 climbable validation walls:
 
 With seed 0 at that level, the climber runs out of energy on 9 walls instead of 12, and falls on 6, the same as before. On the 85 walls that both rules finish, it has 46.60 energy left on average instead of 42.18.
 
-The gain in finishes is small: 2.67 walls out of 107 on average, which could be partly luck. The new rule only beat the old one at one of the four levels, and both rules had their level chosen on these same walls. The test walls will give the fair answer.
+The gain in finishes is small: 2.67 walls out of 107 on average, which could be partly luck. The new rule only beat the old one at one of the four levels, and both rules had their level chosen on these same walls. The final test gives the fair answer.
+
+## The final test
+
+```
+.venv\Scripts\python final_comparison.py
+```
+
+All settings were frozen first. Then every climber got the same 215 test walls that can be climbed, which nothing had been trained or adjusted on. The test ran once, and no setting was changed after seeing the result. The script saves it in `results/`, and shows the saved result if you run it again. With `--trial` it uses 5 validation walls instead.
+
+| Climber | Attempts per wall | Finished | Fell | Out of energy | No new moves | Out of moves | Energy left | Best possible |
+|---|---|---|---|---|---|---|---|---|
+| Random moves | 1 | 0 | 215 | 0 | 0 | 0 | - | - |
+| Highest move, no network | 1 | 0 | 215 | 0 | 0 | 0 | - | - |
+| First network + height rule | 1 | 179 | 16 | 20 | 0 | 0 | 40.67 | 57.87 |
+| **First network + energy network (chosen)** | 1 | **175** | 19 | 21 | 0 | 0 | 46.83 | 57.81 |
+| Height rule that peeks at the real rules, **not fair** | 1 | 207 | 0 | 7 | 1 | 0 | 47.23 | 57.50 |
+| Evolution, seed 0 | 10,000 | 202 | 11 | 1 | 0 | 1 | 52.63 | 57.56 |
+
+- **Energy left** is the average over the walls that climber finished, out of 100. **Best possible** is the most that any climber could have left on those same walls.
+- For evolution, the ending is that of its best attempt. It plays lists of 25 moves, so it can also run out of moves.
+
+What it shows:
+
+- **The first network makes the difference.** Without it, both simple climbers fell on every wall. With it, the climber finished about 8 out of 10 walls it had never seen, in one attempt.
+- **The second network did not lead to more finishes.** On the validation walls it finished slightly more than the height rule, so it was kept. On the test walls it finished slightly fewer: 175 against 179. The height rule alone finished 13 walls, and the energy network alone finished 9. A difference that small can easily be luck, in either direction. The energy network stays the chosen climber, because changing the choice now would mean choosing with the test walls.
+- **It did save energy, but not where it mattered.** On the 166 walls that both finished, it had 46.86 energy left on average instead of 41.23. But it ran out of energy just as often: on 21 walls instead of 20.
+- **Knowing the rules is still better.** The height rule finished 207 walls when it could peek at the real rules, against 179 with the first network's predictions.
+- **Evolution finished more walls, 202**, but it needed 10,000 attempts on each one.
+
+### Limits of the test
+
+- The walls are random and 2D, and the energy costs are made up.
+- The networks learned from these rules and one body. For other measurements, they must be trained again.
+- 215 walls is a small test. A finish rate near 80% could be off by about 5 percentage points either way from luck alone.
+- Evolution learns each wall from scratch with 10,000 attempts. The network climber gets one attempt, but practiced on 500 other walls first.
+
+## Watch the network climb
+
+```
+.venv\Scripts\python replay_network.py --seed 20000
+```
+
+This shows the chosen climber on the random wall of that seed. The panel shows how sure the first network was that the current move works, and how much energy the second one expected it to waste. The guess can be a little below 0, although no real move wastes less than 0.
+
+- `Space`: pause. `R`: replay from the start.
+- Some validation walls to try: 20000 (it finishes), 20003 (it falls) and 20018 (it runs out of energy). These endings are for my measurements.
+- Test walls (seeds 40000 to 40249) only work after the final test was run.
 
 ## Test it
 

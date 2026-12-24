@@ -1,6 +1,6 @@
 """Draw the wall and climber, and the window for climbing by hand.
 
-Only this file and replay.py use pygame.
+Only this file, replay.py and replay_network.py use pygame.
 """
 
 import pygame

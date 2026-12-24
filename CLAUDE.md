@@ -11,11 +11,11 @@ A 2D stick-figure climber with the user's height tries a climbing wall, falls, a
 5. Replay the best attempt of any generation.
 6. Fair tests against the baseline.
 
-## Version two
+## Version two (finished)
 
 A climber that gets one attempt on a wall it has never seen, using a small neural network.
 
-Built one at a time, in this order. Next: step 6.
+Built one at a time, in this order.
 
 1. Random walls.
 2. Practice data: random moves labeled "worked" or "fell" by our rules.
@@ -24,7 +24,7 @@ Built one at a time, in this order. Next: step 6.
 5. A second network that learns the best move, kept only if it helps.
 6. Fair test and replay.
 
-Random walls are split by seed into training, validation and test groups. Don't use the test walls to make choices before step 6.
+Random walls are split by seed into training, validation and test groups. The test walls were used once, for the final comparison. Don't use them to make choices.
 
 ## Not in this version
 
