@@ -154,19 +154,45 @@ def find_position(state, body, wall, config):
     return Position(hip_center, float(average_bend[best])), None
 
 
-def try_move(state, move, body, wall, config):
-    """Move one limb to a hold. Returns the new state or the reason for the fall."""
+class PositionCache:
+    """Remembers what find_position answered for each set of four holds.
+
+    The answers depend on the body, wall and config, so a cache belongs to one
+    set of those. They do not depend on energy, so energy is not in the key.
+    """
+
+    def __init__(self, body, wall, config):
+        self.body = body
+        self.wall = wall
+        self.config = config
+        self.answers = {}
+
+    def find_position(self, state):
+        key = (state.left_hand, state.right_hand, state.left_foot, state.right_foot)
+        if key not in self.answers:
+            self.answers[key] = find_position(state, self.body, self.wall, self.config)
+        return self.answers[key]
+
+
+def try_move(state, move, body, wall, config, cache=None):
+    """Move one limb to a hold. Returns the new state or the reason for the fall.
+
+    A cache is optional. It gives the same results, only faster, and must have
+    been made with the same body, wall and config.
+    """
+    if cache is None:
+        cache = PositionCache(body, wall, config)
     if not is_legal_move(state, move):
         raise ValueError(f"{move.limb} cannot use hold {move.hold}")
 
     # First the climber has to stay on the wall without the moving limb.
     lifted = replace(state, **{move.limb: None})
-    _, reason = find_position(lifted, body, wall, config)
+    _, reason = cache.find_position(lifted)
     if reason is not None:
         return MoveResult(None, reason)
 
     moved = replace(state, **{move.limb: move.hold})
-    position, reason = find_position(moved, body, wall, config)
+    position, reason = cache.find_position(moved)
     if reason is not None:
         return MoveResult(None, reason)
 

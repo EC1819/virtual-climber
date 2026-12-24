@@ -2,7 +2,7 @@
 
 A 2D stick-figure climber tries a climbing wall, falls, and tries again. Over many generations, an evolutionary algorithm helps it climb better.
 
-**Status:** step 2 of 6. You can move the climber by hand, with reach, balance and energy rules.
+**Status:** step 3 of 6. You can move the climber by hand, and measure how well random climbers do.
 
 ## Run it
 
@@ -24,6 +24,16 @@ The settings for energy, balance, leg folding and body position are in `config.j
 - `Esc` deselects. `R` starts again.
 
 The goal is to get both hands on the red hold.
+
+## Random climbers
+
+```
+.venv\Scripts\python run_random.py
+```
+
+This runs 10,000 random climbers for each of the seeds 0 to 7, without opening a window. It prints the best score and the number of finishes per seed: the baseline that evolution has to beat.
+
+A score is the highest average height of the four holds in use, in centimeters. Finishing scores 1000 plus the energy left.
 
 ## Test it
 
