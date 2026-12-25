@@ -401,6 +401,18 @@ The question was fixed first: over all five strengths together, does the climber
 
 Compare the two rows of one strength, not one strength with another: every strength has its own list of climbable walls.
 
+### Try another weight or strength
+
+This opens a window with a slider for the height, the weight and what one hand can hold. It needs the trained networks in `models/`.
+
+```
+.venv\Scripts\python body_lab.py --seed 20003 --weight 60 --strength 30
+```
+
+![The window with a slider and a strip of boxes for height, weight and hand strength](docs/body_window.png)
+
+Each strip of boxes shows how the climb ends if only that one thing changes. [Change the body](#change-the-body) explains the colors and the keys.
+
 ### Limits of weight and strength
 
 - The strength numbers are made up and not measured: how much the hands have to pull, how far the body hangs from the wall, and what that costs in energy.
@@ -434,8 +446,6 @@ These two commands made the GIFs at the top of this README. `--weight` and `--st
 
 ## Change the body
 
-![The window with a slider and a strip of boxes for height, weight and hand strength](docs/body_window.png)
-
 To open the window with the three sliders, run this from the project folder. It needs the trained networks in `models/`.
 
 ```
@@ -450,7 +460,7 @@ To start with other values than your own, add `--weight` or `--strength`, both i
 .venv\Scripts\python body_lab.py --seed 20003 --weight 60 --strength 30
 ```
 
-That is the window in the picture.
+That is the window in [this picture](#try-another-weight-or-strength).
 
 The strip under each slider shows how the climb ends if only that one thing changes: green for finished, red for fell, yellow for out of energy and gray for no new moves. A dark box means that climber can't hold the start position. An empty box isn't ready yet. If the climb doesn't finish, the window says which single change would have been enough, using the nearest green box of each strip.
 
