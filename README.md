@@ -261,9 +261,43 @@ What the test shows:
 ### Limits of the test
 
 - The walls are random and 2D, and the energy costs are made up.
-- The networks learned from these rules and one body. For other measurements, they must be trained again.
+- The networks learned from these rules and one body. For other proportions, they must be trained again. For the same proportions at another height, see [Other heights](#other-heights).
 - 215 walls is a small test. A finish rate near 80% could be off by about 5 percentage points either way from luck alone.
 - Evolution learns each wall from scratch with 10,000 attempts. The network climber gets one attempt, but practiced on 500 other walls first.
+
+## Other heights
+
+```
+.venv\Scripts\python compare_heights.py
+```
+
+This changes the climber's height from 140 to 200 cm, with the same proportions, and compares the chosen climber in two ways. No network is trained again.
+
+The networks only practiced with one body. But a taller climber on a wall is like the original climber on a smaller wall. So before asking the networks, every distance is multiplied by the original height / the new height.
+
+The solver first finds which of the 130 validation walls each height can climb. That takes about six minutes, and is saved in `results/height_walls.json`. The next run uses that file. If your measurements or settings change, delete it to solve the walls again. The test walls are not used.
+
+| Height | Climbable walls | Distances | Finished | Fell | Out of energy |
+|---|---|---|---|---|---|
+| 140 cm | 80 | not rescaled | 4 | 76 | 0 |
+| | | rescaled | **46** | 7 | 27 |
+| 150 cm | 97 | not rescaled | 32 | 60 | 5 |
+| | | rescaled | **68** | 10 | 19 |
+| 160 cm | 104 | not rescaled | **93** | 5 | 6 |
+| | | rescaled | 91 | 3 | 10 |
+| 170 cm | 112 | not rescaled | 90 | 6 | 16 |
+| | | rescaled | **99** | 5 | 8 |
+| 180 cm | 115 | not rescaled | 93 | 2 | 20 |
+| | | rescaled | **107** | 2 | 6 |
+| 190 cm | 117 | not rescaled | 93 | 1 | 23 |
+| | | rescaled | **110** | 4 | 3 |
+| 200 cm | 123 | not rescaled | 92 | 2 | 29 |
+| | | rescaled | **113** | 2 | 8 |
+
+- **Compare the two rows of one height, not one height with another.** Every height has its own list of climbable walls.
+- **Rescaling helps at every height except 160 cm.** That is almost the original height of 160.7 cm, so the numbers barely change, and a difference of 2 walls can easily be luck.
+- **Without it, short climbers mostly fall and tall ones mostly run out of energy.** The networks still judge moves by the original reach.
+- **Rescaling is not perfect.** Three settings in `config.json` stay fixed in centimeters: `balance_margin`, `centering_distance` and `grid_step`. The networks also never practiced on walls that small or that large.
 
 ## Watch the network climb
 
