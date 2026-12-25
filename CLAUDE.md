@@ -37,13 +37,25 @@ A window that changes the climber's height from 140 to 200 cm. The networks were
 
 The height test walls were used once, for that test. Don't use them to make choices either.
 
+## Weight and strength (finished)
+
+The climber has a weight and a hand strength. If a hand has to hold more than it can, the climber falls. Only strength / weight matters, so the networks get that one number.
+
+1. The strength rule, and the bar that shows how hard the hands work.
+2. New practice, with many weights and strengths but only my lengths.
+3. The body window: sliders for height, weight and hand strength.
+4. One fair test, on its own group of walls (seeds 60000 to 60129).
+
+The strength test walls were used once, for that test. Don't use them to make choices either.
+
+The final test and the height test ran before this stage, with the old rules. That code has the Git tag `before-strength`.
+
 ## Not in this version
 
 - Photos
 - Video
 - 3D
 - A physics engine
-- A weight slider. It needs a strength rule first: without one, weight would change nothing.
 
 ## How to work with me
 

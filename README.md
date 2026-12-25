@@ -1,12 +1,14 @@
 # virtual-climber
 
-![The network climber reaches the red finish hold](docs/climb.gif)
+| One hand can hold 40 kg | One hand can hold 18 kg |
+|---|---|
+| ![The strong climber reaches the red finish hold](docs/climb.gif) | ![The weak climber falls on its sixth move](docs/fall.gif) |
 
-The network climber gets one attempt on a random wall it did not practice on, and reaches the finish.
+The same wall and the same body of 60 kg, with strong and with weak hands. Both climbers get one attempt on a random wall they did not practice on, and make the same first five moves. Then the weak hands can't hold the weight.
 
 A 2D climber tries a climbing wall, falls, and tries again. The rules are 2D, but the drawing uses depth to bend the elbows and knees. Over many generations, an evolutionary algorithm helps it climb better.
 
-**Status:** both versions are finished. In version one you can move the climber by hand, measure random climbers, evolve better ones, replay them, and compare them on four walls. Version two is a climber that gets one attempt on a wall it has never seen, using two small neural networks. It finished 175 of 215 new walls (81%). See [the final test](#the-final-test). There is also a window where you can [change the climber's body](#change-the-body). Climbing at other heights had [its own fair test](#the-fair-test-of-other-heights).
+**Status:** finished. In version one you can move the climber by hand, measure random climbers, evolve better ones, replay them, and compare them on four walls. Version two is a climber that gets one attempt on a wall it has never seen, using two small neural networks. It finished 175 of 215 new walls (81%) in [the final test](#the-final-test), before the climber had a weight. Now it has [a weight and a hand strength](#weight-and-strength), with a fair test of its own. There is also a window where you can [change the climber's body](#change-the-body). Climbing at other heights had [its own fair test](#the-fair-test-of-other-heights).
 
 ## Run it
 
@@ -110,12 +112,12 @@ This makes the table below in about a minute. For each wall and each of the seed
 
 | Wall | Method | Seeds finished | Median first finish | Energy left | Best possible |
 |---|---|---|---|---|---|
-| wall_1 | random | 0 of 8 | - | - | 55.29 (6 moves) |
-| wall_1 | evolution | 6 of 8 | generation 19.5 | 46.34 to 54.09 | 55.29 (6 moves) |
-| wall_2 | random | 0 of 8 | - | - | 55.51 (6 moves) |
-| wall_2 | evolution | 8 of 8 | generation 22 | 44.36 to 51.07 | 55.51 (6 moves) |
-| wall_3 | random | 0 of 8 | - | - | 62.57 (5 moves) |
-| wall_3 | evolution | 8 of 8 | generation 15 | 42.31 to 61.39 | 62.57 (5 moves) |
+| wall_1 | random | 0 of 8 | - | - | 45.96 (6 moves) |
+| wall_1 | evolution | 5 of 8 | generation 36 | 28.21 to 44.60 | 45.96 (6 moves) |
+| wall_2 | random | 0 of 8 | - | - | 43.54 (7 moves) |
+| wall_2 | evolution | 6 of 8 | generation 44 | 12.43 to 43.40 | 43.54 (7 moves) |
+| wall_3 | random | 0 of 8 | - | - | 53.31 (5 moves) |
+| wall_3 | evolution | 6 of 8 | generation 25 | 38.04 to 48.99 | 53.31 (5 moves) |
 | wall_impossible | random | 0 of 8 | - | - | no finish exists |
 | wall_impossible | evolution | 0 of 8 | - | - | no finish exists |
 
@@ -128,11 +130,12 @@ This makes the table below in about a minute. For each wall and each of the seed
 
 - The model is 2D, with an upright torso. The hips stand in for the center of mass.
 - The energy costs are made up. They were not measured on real climbers.
-- Only part of the body is measured. For the table, height, arm span, hip height and shoulder height were measured. The shoulder width, the hip width, and how each arm and leg divides into two parts are still estimates.
+- Only part of the body is measured. For the table, height, arm span, hip height and shoulder height were measured. The hand strength is an estimate, not a measurement. The shoulder width, the hip width, and how each arm and leg divides into two parts are still estimates.
 - Evolution learns one wall at a time. What it learns on one wall does not help it on another.
 - Eight seeds per wall is a small sample.
 - The rules were adjusted while looking at wall 1, so walls 2 and 3 are the fairer test. No setting was changed after seeing the results.
-- The body measurements did change after the first results. The first table used lengths estimated from height, and this one uses measured lengths. Only the body changed, not the rules or the evolution settings.
+- The body measurements did change after the first results. The first table used lengths estimated from height, and this one uses measured lengths. Only the body changed then, not the rules or the evolution settings.
+- Later the rules changed too, when the climber got [a weight and a hand strength](#weight-and-strength). The table is made with those new rules. Climbing is harder with them, so evolution finishes less often than it did before.
 
 ## Random walls
 
@@ -142,6 +145,7 @@ Version two uses random walls, split by seed so that no wall is in two groups:
 - validation: seeds 20000 to 20129
 - test: seeds 40000 to 40249
 - height test: seeds 50000 to 50129, only for [the fair test of other heights](#the-fair-test-of-other-heights)
+- strength test: seeds 60000 to 60129, only for [the fair test of strength](#the-fair-test-of-strength)
 
 The test group first used seeds 30000 to 30249. An early experiment outside this repository had already used those walls, so they were replaced before any climber here was tested on them.
 
@@ -149,7 +153,7 @@ The test group first used seeds 30000 to 30249. An early experiment outside this
 .venv\Scripts\python solve_walls.py
 ```
 
-This finds the best possible climb on every validation and test wall, which takes a few minutes. It saves whether each wall can be climbed, and with how much energy left, in `results/random_walls.json`. Not every random wall can be climbed.
+This finds the best possible climb on every validation wall and every wall of the final test, in about half a minute. It saves whether each wall can be climbed, and with how much energy left, in `results/random_walls.json`. Not every random wall can be climbed.
 
 ## Practice data
 
@@ -173,9 +177,9 @@ Accuracy on the validation walls, which the network never trained on:
 
 | Method | Accuracy |
 |---|---|
-| Always answer "fell" | 64.3% |
-| Logistic regression | 76.3% |
-| Network | 97.9% |
+| Always answer "fell" | 70.3% |
+| Logistic regression | 77.6% |
+| Network | 98.1% |
 
 These numbers were made with my own measurements. With others, they will be a little different.
 
@@ -187,16 +191,16 @@ These numbers were made with my own measurements. With others, they will be a li
 
 The climber gets one attempt per wall. At each position it asks the network which moves are likely to work. Among the moves the network is sure enough about, it picks the one that gains the most height. It never asks the rules about a move before playing it.
 
-The script tries seven confidence levels on the 107 validation walls that can be climbed, and saves the best one in `climbing.json`. Then it compares the climber with simple baselines:
+The script tries seven confidence levels on the 103 validation walls that can be climbed, and saves the best one in `climbing.json`. Then it compares the climber with simple baselines:
 
 | Climber | Finished | Fell | Ran out of energy | No new moves |
 |---|---|---|---|---|
-| Network, confidence level 0.95 | 89 | 6 | 12 | 0 |
-| Random moves | 0 | 107 | 0 | 0 |
-| Highest move, no network | 0 | 107 | 0 | 0 |
-| Highest safe move, **peeks at the real rules** | 103 | 0 | 1 | 3 |
+| Network, confidence level 0.9 | 61 | 10 | 32 | 0 |
+| Random moves | 0 | 103 | 0 | 0 |
+| Highest move, no network | 0 | 103 | 0 | 0 |
+| Highest safe move, **peeks at the real rules** | 59 | 0 | 39 | 5 |
 
-The last row is not a fair climber. It shows how far the height rule gets when it is never wrong about a move. The confidence level was chosen on these same walls, so 89 is a little flattering.
+The last row is not a fair climber. It shows how far the height rule gets when it is never wrong about a move. That is not far: it never falls, but it often runs out of energy, because it only looks at height and not at what a move costs. The confidence level was chosen on these same walls, so 61 is a little flattering.
 
 ## The second network: wasting less energy
 
@@ -208,7 +212,7 @@ The last row is not a fair climber. It shows how far the height rule gets when i
 
 The most common failure above is running out of energy. So a second network predicts how much energy a move wastes: how much more the climb costs with this move than with the best move from the same position. The best move wastes 0. The solver works out the right answers, and anything above 30, or a move after which the finish can't be reached, counts as 30.
 
-- `waste_data.py` makes the examples from the training and validation walls, with the same two climbers per wall as the practice data. It takes a few minutes, and saves them in `data/`.
+- `waste_data.py` makes the examples from the training and validation walls, with the same two climbers per wall as the practice data. It takes about two minutes, and saves them in `data/`.
 - `train_waste_network.py` trains the network three times, with seeds 0, 1 and 2, and saves all three in `models/`.
 - `compare_rules.py` compares two rules. The old rule plays the highest move the first network is sure about. The new rule plays the one with the lowest predicted waste. It saves the decision in `climbing.json`. Run it again after `compare_climbers.py`, which rewrites that file.
 
@@ -216,28 +220,30 @@ Average error on the validation walls, in units of energy:
 
 | Method | Average error |
 |---|---|
-| Always answer 7.47, the average of the training data | 3.45 |
-| Network, seed 0 | 1.73 |
-| Network, seed 1 | 1.78 |
-| Network, seed 2 | 1.72 |
+| Always answer 11.44, the average of the training data | 5.57 |
+| Network, seed 0 | 2.92 |
+| Network, seed 1 | 2.94 |
+| Network, seed 2 | 2.93 |
 
-Finishes on the 107 climbable validation walls:
+Finishes on the 103 climbable validation walls:
 
 | Rule | Confidence level | Seed 0 | Seed 1 | Seed 2 | Average |
 |---|---|---|---|---|---|
-| Old | 0.95 | - | - | - | 89 |
-| New | 0.8 | 83 | 86 | 86 | 85.00 |
-| New | 0.9 | 90 | 91 | 86 | 89.00 |
-| **New** | **0.95** | 92 | 91 | 92 | **91.67** |
-| New | 0.98 | 89 | 88 | 90 | 89.00 |
+| Old | 0.9 | - | - | - | 61 |
+| **New** | **0.8** | 80 | 82 | 81 | **81.00** |
+| New | 0.9 | 80 | 80 | 81 | 80.33 |
+| New | 0.95 | 75 | 74 | 76 | 75.00 |
+| New | 0.98 | 72 | 69 | 73 | 71.33 |
 
-**The second network is kept**, at confidence level 0.95. The rule for this was fixed before seeing any results: take the level with the best average over the three seeds, and keep the network only if that average beats the old rule. Seed 0 is the one that is used, because that was also decided in advance.
+**The second network is kept**, at confidence level 0.8. The rule for this was fixed before seeing any results: take the level with the best average over the three seeds, and keep the network only if that average beats the old rule. Seed 0 is the one that is used, because that was also decided in advance.
 
-With seed 0 at that level, the climber runs out of energy on 9 walls instead of 12, and falls on 6, the same as before. On the 85 walls that both rules finish, it has 46.60 energy left on average instead of 42.18.
+With seed 0 at that level, the climber runs out of energy on 8 walls instead of 32, but falls on 15 instead of 10. On the 52 walls that both rules finish, it has 39.88 energy left on average instead of 21.89.
 
-The gain in finishes is small: 2.67 walls out of 107 on average, which could be partly luck. The new rule only beat the old one at one of the four levels, and both rules had their level chosen on these same walls. The final test gives the fair answer.
+This network helps much more than it did with the old rules, where it finished less than 3 extra walls on average. Now it is 20, and the new rule beats the old one at all four levels. Moves that are heavy for the hands now cost energy too, and the old rule doesn't see that. Both rules had their level chosen on these same walls, so these numbers are a little flattering. There is no fair test of the two rules against each other with the new rules.
 
 ## The final test
+
+> This test ran **before the climber had a weight and a hand strength**. Its numbers belong to those old rules and the networks of that time, so don't compare them with the tables above. The code of that moment has the Git tag `before-strength`.
 
 ```
 .venv\Scripts\python final_comparison.py
@@ -257,11 +263,7 @@ All settings were frozen first. Then every climber got the same 215 test walls t
 - **Energy left** is the average over the walls that climber finished, out of 100. **Best possible** is the most that any climber could have left on those same walls.
 - For evolution, the ending is that of its best attempt. It plays lists of 25 moves, so it can also run out of moves.
 
-It does not always work. On 40 of the 215 test walls the chosen climber did not finish: it fell on 19 and ran out of energy on 21. This is what a fall looks like:
-
-![The network climber falls on its fourth move](docs/fall.gif)
-
-This is wall 20003, a validation wall and not one of the 215 test walls. The first network was almost sure that this move would work.
+It does not always work. On 40 of the 215 test walls the chosen climber did not finish: it fell on 19 and ran out of energy on 21.
 
 What the test shows:
 
@@ -288,37 +290,42 @@ This changes the climber's height from 140 to 200 cm, with the same proportions,
 
 The networks only practiced with one body. But a taller climber on a wall is like the original climber on a smaller wall. So before asking the networks, every distance is multiplied by the original height / the new height.
 
-The solver first finds which of the 130 validation walls each height can climb. That takes about six minutes, and is saved in `results/height_walls.json`. The next run uses that file. If your measurements or settings change, delete it to solve the walls again. The test walls are not used.
+The solver first finds which of the 130 validation walls each height can climb. That takes about two minutes, and is saved in `results/height_walls.json`. The next run uses that file. If your measurements or settings change, delete it to solve the walls again. The test walls are not used.
 
 | Height | Climbable walls | Distances | Finished | Fell | Out of energy |
 |---|---|---|---|---|---|
-| 140 cm | 80 | not rescaled | 4 | 76 | 0 |
-| | | rescaled | **46** | 7 | 27 |
-| 150 cm | 97 | not rescaled | 32 | 60 | 5 |
-| | | rescaled | **68** | 10 | 19 |
-| 160 cm | 104 | not rescaled | **93** | 5 | 6 |
-| | | rescaled | 91 | 3 | 10 |
-| 170 cm | 112 | not rescaled | 90 | 6 | 16 |
-| | | rescaled | **99** | 5 | 8 |
-| 180 cm | 115 | not rescaled | 93 | 2 | 20 |
-| | | rescaled | **107** | 2 | 6 |
-| 190 cm | 117 | not rescaled | 93 | 1 | 23 |
-| | | rescaled | **110** | 4 | 3 |
-| 200 cm | 123 | not rescaled | 92 | 2 | 29 |
-| | | rescaled | **113** | 2 | 8 |
+| 140 cm | 73 | not rescaled | 2 | 70 | 1 |
+| | | rescaled | **39** | 23 | 11 |
+| 150 cm | 90 | not rescaled | 25 | 63 | 2 |
+| | | rescaled | **61** | 21 | 8 |
+| 160 cm | 101 | not rescaled | 80 | 14 | 7 |
+| | | rescaled | 80 | 15 | 6 |
+| 170 cm | 109 | not rescaled | 87 | 10 | 12 |
+| | | rescaled | **96** | 10 | 3 |
+| 180 cm | 112 | not rescaled | 87 | 9 | 16 |
+| | | rescaled | **98** | 11 | 3 |
+| 190 cm | 114 | not rescaled | 81 | 16 | 17 |
+| | | rescaled | **100** | 10 | 4 |
+| 200 cm | 123 | not rescaled | 78 | 21 | 24 |
+| | | rescaled | **111** | 6 | 6 |
+| **All heights** | 722 | not rescaled | 440 | 203 | 79 |
+| | | rescaled | **585** | 96 | 41 |
 
 - **Compare the two rows of one height, not one height with another.** Every height has its own list of climbable walls.
-- **Rescaling helps at every height except 160 cm.** That is almost the original height of 160.7 cm, so the numbers barely change, and a difference of 2 walls can easily be luck.
-- **Without it, short climbers mostly fall and tall ones mostly run out of energy.** The networks still judge moves by the original reach.
+- **Rescaling helps at every height except 160 cm.** That is almost the original height of 160.7 cm, so the numbers barely change.
+- **Without it, short climbers mostly fall.** Tall ones run out of energy or fall. The networks still judge moves by the original reach.
+- **Every height has the same weight and hand strength here.** A taller climber doesn't get heavier by itself, so being tall is easier than in real life.
 - **Rescaling is not perfect.** Three settings in `config.json` stay fixed in centimeters: `balance_margin`, `centering_distance` and `grid_step`. The networks also never practiced on walls that small or that large.
 
 ### The fair test of other heights
+
+> This test also ran **with the old rules**, before the climber had a weight. Its numbers belong to the Git tag `before-strength`.
 
 ```
 .venv\Scripts\python compare_heights.py --test
 ```
 
-The table above uses the validation walls, which had also been used to choose the settings. So the same comparison ran once on 130 walls that nothing had used before. The question was fixed first: over all seven heights together, does the chosen climber finish more walls with rescaled distances than without? Nothing was changed after seeing the result. The script saves it in `results/height_test.json`, and only shows the saved result if you run it again.
+Like the table above, the first comparison used the validation walls, which had also been used to choose the settings. So the same comparison ran once on 130 walls that nothing had used before. The question was fixed first: over all seven heights together, does the chosen climber finish more walls with rescaled distances than without? Nothing was changed after seeing the result. The script saves it in `results/height_test.json`, and only shows the saved result if you run it again.
 
 | Height | Climbable walls | Distances | Finished | Fell | Out of energy |
 |---|---|---|---|---|---|
@@ -346,9 +353,62 @@ The table above uses the validation walls, which had also been used to choose th
 ### Limits of the height test
 
 - All body parts grow by the same amount, but real people have different proportions.
-- The model has no weight or strength, so being taller is an advantage here: a longer reach costs nothing. That is not true for real climbing. Only 1 of the 130 test walls could be climbed at some height but not at the next taller one.
-- The networks practiced only with my body, and they are weakest for short climbers. With rescaling, they finished 56% of the climbable walls at 140 cm and 72% at 150 cm, against 85% to 93% at the other heights.
+- When this test ran, the model had no weight or strength, so being taller was an advantage: a longer reach cost nothing. That is not true for real climbing. Only 1 of the 130 test walls could be climbed at some height but not at the next taller one.
+- The networks practiced only with my body, and they were weakest for short climbers. With rescaling, they finished 56% of the climbable walls at 140 cm and 72% at 150 cm, against 85% to 93% at the other heights.
 - All seven heights climbed the same 130 walls, so the 760 climbs are not 760 separate tests.
+
+## Weight and strength
+
+The climber has a weight, and a hand strength: the most that one hand can hold. In plain words, the rule is:
+
+- **The feet carry most of the weight, but the hands always do something.** The body hangs a little away from the wall and wants to tip backward, so the hands pull it in. The higher the hands are above the feet, the less they have to pull.
+- **Leaning sideways past the feet puts weight on the hands.** The further the hips are past them, the more.
+- **Both hands share the work.** While one hand moves, the other holds everything.
+- **If a hand has to hold more than it can, the climber falls.** Before that, it costs energy: the harder the hands work, the more a move costs.
+
+Only the strength divided by the weight matters. A climber of 60 kg with 30 kg hands can do exactly the same as one of 80 kg with 40 kg hands. So both networks get that one number, and [practiced](#practice-data) with many weights and strengths.
+
+### The fair test of strength
+
+```
+.venv\Scripts\python compare_strengths.py --test
+```
+
+Does it help the climber to know how strong it is? In this test, one hand can hold 25, 33, 50, 75 or 100% of the climber's weight. The solver first finds which walls each of these climbers can climb. Then the chosen climber gets one attempt on each of those walls, in two versions: one knows its real strength, and one always thinks that one hand can hold half of its weight.
+
+The question was fixed first: over all five strengths together, does the climber finish more walls if it knows its strength? The test ran once, on 130 walls that nothing had used before, and nothing was changed after seeing the result. The script saves it in `results/strength_test.json`, and only shows the saved result if you run it again. Without `--test`, it makes the same comparison on the validation walls in about a minute.
+
+| One hand can hold | Climbable walls | The climber uses | Finished | Fell | Out of energy |
+|---|---|---|---|---|---|
+| 25% | 53 | always 50% | 6 | 47 | 0 |
+| | | its real strength | **22** | 16 | 15 |
+| 33% | 76 | always 50% | 33 | 39 | 4 |
+| | | its real strength | **47** | 13 | 16 |
+| 50% | 94 | always 50% | 74 | 12 | 8 |
+| | | its real strength | 74 | 12 | 8 |
+| 75% | 101 | always 50% | 74 | 14 | 13 |
+| | | its real strength | **81** | 13 | 7 |
+| 100% | 105 | always 50% | 74 | 15 | 16 |
+| | | its real strength | **80** | 17 | 8 |
+| **All strengths** | 429 | always 50% | 261 | 127 | 41 |
+| | | its real strength | **304** | 71 | 54 |
+
+- **The answer is yes.** Knowing its strength, the climber finished 304 of 429 climbs (71%), against 261 (61%) without. It finished 50 climbs only when it knew its strength, and 7 only when it didn't.
+- **Weak climbers gain the most**: 30 of the 43 extra finishes are at 25 and 33%. There, a climber that thinks it is stronger than it is tries moves that its hands can't hold. It fell because of strength 70 times, against 11 times when it knew.
+- **Strong climbers gain less**: 7 and 6 finishes. Thinking that you are weaker than you are doesn't make you fall, but it makes you choose more careful moves, and they ran out of energy more often. Differences that small can also be luck.
+- **At 50% both rows are the same**, because the guess is right there.
+- **Knowing it is not enough for the weakest climber.** At 25%, it finished only 42% of the walls that can be climbed.
+
+Compare the two rows of one strength, not one strength with another: every strength has its own list of climbable walls.
+
+### Limits of weight and strength
+
+- The strength numbers are made up and not measured: how much the hands have to pull, how far the body hangs from the wall, and what that costs in energy.
+- Every hold is equally good. On a real wall, the hold often decides if you can hang on.
+- Feet never slip, and legs never get tired.
+- A taller climber doesn't get heavier by itself. You have to change the weight too.
+- The networks practiced with my lengths only. Other heights are rescaled, but other proportions need new practice.
+- All five strengths climbed the same 130 walls, so the 429 climbs are not 429 separate tests.
 
 ## Watch the network climb
 
@@ -360,19 +420,21 @@ This shows the chosen climber on the random wall of that seed. The panel shows h
 
 - `Space`: pause. `R`: replay from the start.
 - `N`: show or hide the hold numbers.
-- Some validation walls to try: 20000 (it finishes), 20003 (it falls) and 20018 (it runs out of energy). These endings are for my measurements.
-- Test walls (seeds 40000 to 40249) only work after the final test was run, and height test walls (seeds 50000 to 50129) after `compare_heights.py --test`.
+- Some validation walls to try: 20000 (it finishes), 20001 (it falls) and 20018 (it runs out of energy). These endings are for my measurements.
+- Test walls only work after their own test was run. The walls of the final test (seeds 40000 to 40249) are refused even then, if the climb is not the one that was saved. That is the case since the climber has a weight, because the networks practiced again.
 
 To save a climb as a GIF, without opening a window:
 
 ```
-.venv\Scripts\python make_gif.py --seed 20000
-.venv\Scripts\python make_gif.py --seed 20003 --output docs/fall.gif
+.venv\Scripts\python make_gif.py --seed 20015 --weight 60 --strength 40
+.venv\Scripts\python make_gif.py --seed 20015 --weight 60 --strength 18 --output docs/fall.gif
 ```
 
-These two commands made the GIFs in this README. Without `--output`, the script saves `docs/climb.gif` and replaces the old one. Test walls follow the same rule as above.
+These two commands made the GIFs at the top of this README. `--weight` and `--strength` are in kilograms. Without them, your own values are used. Without `--output`, the script saves `docs/climb.gif` and replaces the old one. Test walls follow the same rule as above.
 
 ## Change the body
+
+![The window with a slider and a strip of boxes for height, weight and hand strength](docs/body_window.png)
 
 To open the window with the three sliders, run this from the project folder. It needs the trained networks in `models/`.
 
@@ -385,8 +447,10 @@ This opens the random wall of that seed. The sliders change the height (140 to 2
 To start with other values than your own, add `--weight` or `--strength`, both in kg:
 
 ```
-.venv\Scripts\python body_lab.py --seed 20003 --weight 70 --strength 40
+.venv\Scripts\python body_lab.py --seed 20003 --weight 60 --strength 30
 ```
+
+That is the window in the picture.
 
 The strip under each slider shows how the climb ends if only that one thing changes: green for finished, red for fell, yellow for out of energy and gray for no new moves. A dark box means that climber can't hold the start position. An empty box isn't ready yet. If the climb doesn't finish, the window says which single change would have been enough, using the nearest green box of each strip.
 
@@ -399,7 +463,7 @@ The strip under each slider shows how the climb ends if only that one thing chan
 - `S`: ask the solver if this climber can climb this wall at all, and with how much energy left. This can take a few seconds.
 - `N`: show or hide the hold numbers.
 
-Both groups of test walls (seeds 40000 to 40249 and 50000 to 50129) are refused. This window writes no files.
+All three groups of test walls (seeds 40000 to 40249, 50000 to 50129 and 60000 to 60129) are always refused. This window writes no files.
 
 ## Test it
 
