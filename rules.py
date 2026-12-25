@@ -14,6 +14,7 @@ LIMBS = HANDS + FEET
 # The reasons for a fall.
 REACH = "reach"
 BALANCE = "balance"
+STRENGTH = "strength"
 ENERGY = "energy"
 
 
@@ -26,6 +27,10 @@ class Config:
     balance_margin: float  # cm the center of mass may be outside the holds
     min_leg_fold: float  # closest a foot can get to its hip, as a part of leg length
     centering_distance: float  # cm; smaller keeps the body closer to the middle
+    effort_cost: float  # paid on top, multiplied by the effort of the hands (0 to 1)
+    crossing_cost: float  # paid on top for crossed hands, and again for crossed feet
+    effort_weight: float  # larger looks harder for a position with light hands
+    wall_distance: float  # how far the body hangs from the wall, as a part of height
 
 
 @dataclass(frozen=True)
@@ -49,6 +54,8 @@ class Move:
 class Position:
     hip_center: tuple
     bend: float  # average of 1 - distance / limb length; 0 means all limbs straight
+    effort: float  # what each hand holds, as a part of the most it can hold
+    crossed_pairs: int  # 0, 1 or 2: the hands, the feet, or both
 
 
 @dataclass(frozen=True)
@@ -94,8 +101,57 @@ def legal_moves(state, wall):
     return [move for move in moves if is_legal_move(state, move)]
 
 
+def hand_force(used, hip_x, body, wall, config):
+    """The force on all hands together, as a part of the body's weight.
+
+    used maps limbs to hold ids and has at least one hand. hip_x is the x of the
+    hip midpoint: a number, or a table to work out many positions at once.
+    """
+    hands = [wall.holds[used[limb]] for limb in HANDS if limb in used]
+    feet = [wall.holds[used[limb]] for limb in FEET if limb in used]
+    if not feet:
+        return np.full(np.shape(hip_x), 1.0)  # the hands carry everything
+
+    # Pulling in. The body hangs away from the wall, so it wants to tip backward
+    # over the feet. The higher the hands are above them, the less pull it takes.
+    hand_height = sum(y for _, y in hands) / len(hands)
+    foot_height = sum(y for _, y in feet) / len(feet)
+    rise = hand_height - foot_height
+    pull = min(config.wall_distance * body.height / rise, 1) if rise > 0 else 1
+
+    # Holding up. Past the feet, the weight moves over to the hands: 0 of it at
+    # the balance margin, and all of it at that margin past the furthest hand.
+    lift = np.zeros(np.shape(hip_x))
+    for side in (-1, 1):  # -1 mirrors the wall, so "right" also covers left
+        foot_x = max(side * x for x, _ in feet)
+        hand_x = max(side * x for x, _ in hands)
+        if hand_x > foot_x:
+            past_feet = side * hip_x - foot_x - config.balance_margin
+            lift += np.clip(past_feet / (hand_x - foot_x), 0, 1)
+
+    # One force points at the wall and the other one up, at a right angle.
+    return np.hypot(pull, lift)
+
+
+def hand_effort(used, hip_x, body, wall, config):
+    """What each hand holds, as a part of the most it can hold. Above 1 is too much."""
+    hand_count = sum(hand in used for hand in HANDS)
+    force = hand_force(used, hip_x, body, wall, config)
+    return force * body.weight / hand_count / body.hand_strength
+
+
+def count_crossed_pairs(used, wall):
+    """How many pairs, of hands and of feet, have the left one further right."""
+    return sum(
+        left in used
+        and right in used
+        and wall.holds[used[left]][0] > wall.holds[used[right]][0]
+        for left, right in (HANDS, FEET)
+    )
+
+
 def find_position(state, body, wall, config, cache=None):
-    """Find the best allowed body position: straight limbs, near the middle.
+    """Find the best allowed body position: straight limbs, light hands, near the middle.
 
     Returns (position, None), or (None, reason) if no position is allowed.
     The cache is optional, as in try_move. Its limb tables are used here.
@@ -130,17 +186,32 @@ def find_position(state, body, wall, config, cache=None):
     if not allowed.any():
         return None, BALANCE
 
-    # Lower is better: straight limbs save energy, and squaring the distance from
-    # the middle makes small shifts nearly free but large ones expensive.
+    # The effort depends on x but not on y. So one number for each column of the
+    # grid is enough, and numpy uses it for every point in that column.
+    effort = hand_effort(used, x[0], body, wall, config)
+    allowed &= effort <= 1
+    if not allowed.any():
+        return None, STRENGTH
+
+    # Lower is better: straight limbs and light hands save energy. Squaring the
+    # distance from the middle makes small shifts nearly free but large ones
+    # expensive.
     average_bend = total_bend / len(used)
     middle = sum(used_x) / len(used_x)
     score = average_bend + ((x - middle) / config.centering_distance) ** 2
+    score += config.effort_weight * effort
 
     # Forbidden points get an infinite score, so they are never the smallest.
     score[~allowed] = np.inf
     best = np.unravel_index(score.argmin(), score.shape)
     hip_center = (float(x[best]), float(y[best]))
-    return Position(hip_center, float(average_bend[best])), None
+    position = Position(
+        hip_center,
+        bend=float(average_bend[best]),
+        effort=float(effort[best[1]]),  # best is (row, column)
+        crossed_pairs=count_crossed_pairs(used, wall),
+    )
+    return position, None
 
 
 class PositionCache:
@@ -212,7 +283,12 @@ class PositionCache:
 
 def move_cost(position, config):
     """The energy a move costs, from the body position it ends in."""
-    return config.move_cost + config.bend_cost * position.bend
+    return (
+        config.move_cost
+        + config.bend_cost * position.bend
+        + config.effort_cost * position.effort
+        + config.crossing_cost * position.crossed_pairs
+    )
 
 
 def try_move(state, move, body, wall, config, cache=None):

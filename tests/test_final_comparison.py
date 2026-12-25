@@ -20,11 +20,12 @@ from final_comparison import (
     main,
     run_climbers,
     save,
+    show,
 )
 from network import MoveNetwork, WasteNetwork
 from network_climber import NO_NEW_MOVES
 from random_wall import TEST_SEEDS, VALIDATION_SEEDS, make_random_wall
-from rules import ENERGY, REACH, Move, load_config
+from rules import BALANCE, ENERGY, REACH, STRENGTH, Move, load_config
 from test_rules import BODY, CONFIG
 
 SEEDS = [0, 1, 2, 3]  # not in any of the three groups
@@ -177,6 +178,24 @@ def test_energy_is_only_compared_on_finished_walls():
 
     assert energy_and_best(some, best_energy) == (50, 70)
     assert energy_and_best(none, best_energy) == (None, None)
+
+
+def test_all_three_falls_are_counted(capsys):
+    falls = [(REACH, 1), (BALANCE, 1), (STRENGTH, 1), (ENERGY, 1)]
+    show(
+        {
+            "group": "test",
+            "walls": [{"seed": seed, "best_energy_left": 50} for seed in range(4)],
+            "climbers": [climber(HEIGHT_RULE, *falls), climber(ENERGY_RULE, *falls)],
+        }
+    )
+
+    rows = [row for row in capsys.readouterr().out.splitlines() if " 1 " in row]
+    # attempts per wall, finished, fell, no energy, no new moves, out of moves,
+    # and no energy left or best possible, because nothing finished
+    assert [row.split()[-8:] for row in rows] == [
+        ["1", "0", "3", "1", "0", "0", "-", "-"]
+    ] * 2
 
 
 def test_walls_that_only_one_network_climber_finished():

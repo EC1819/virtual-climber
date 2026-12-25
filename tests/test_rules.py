@@ -1,6 +1,10 @@
 """The body, costs and most walls are fixed here, so tuning config.json or
-filling in climber.json does not break these tests."""
+filling in climber.json does not break these tests.
 
+The hands here never get tired: they have endless strength, and effort and
+crossing cost nothing. test_strength.py is about those rules."""
+
+import math
 from dataclasses import replace
 from pathlib import Path
 
@@ -22,7 +26,7 @@ from rules import (
 )
 from wall import Wall, load_wall
 
-BODY = build_body({"height": 160.7})
+BODY = build_body({"height": 160.7, "hand_strength": math.inf})
 CONFIG = Config(
     starting_energy=100,
     move_cost=5,
@@ -31,6 +35,10 @@ CONFIG = Config(
     balance_margin=10,
     min_leg_fold=0.4,
     centering_distance=50,
+    effort_cost=0,
+    crossing_cost=0,
+    effort_weight=0.5,
+    wall_distance=0.15,
 )
 WALL = load_wall(Path(__file__).parent.parent / "walls" / "wall_1.json")
 START = start_state(WALL, CONFIG)

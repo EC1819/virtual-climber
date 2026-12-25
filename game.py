@@ -7,6 +7,7 @@ from rules import (
     BALANCE,
     ENERGY,
     REACH,
+    STRENGTH,
     Move,
     find_position,
     holds_in_use,
@@ -21,6 +22,7 @@ CLICK_RADIUS = 8  # cm around a hold that still counts as clicking it
 FALL_MESSAGES = {
     REACH: "Fell: reach. No body position lets every limb reach its hold.",
     BALANCE: "Fell: balance. The body cannot stay over the holds in use.",
+    STRENGTH: "Fell: strength. The hands cannot hold that much weight.",
     ENERGY: "Fell: energy. Not enough energy left for that move.",
 }
 

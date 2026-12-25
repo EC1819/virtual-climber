@@ -5,7 +5,7 @@ The rules decide every move. The reaching and falling in between are only for lo
 
 import json
 import math
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, fields, replace
 
 from attempt import FINISH_SCORE, FINISHED, OUT_OF_MOVES, Attempt, run_attempt
 from body import Body, build_body
@@ -84,6 +84,11 @@ def load_run(path):
     if "wall" not in data:
         raise ReplayError(
             "This file was saved without its wall. Run run_evolution.py again."
+        )
+    if set(data["config"]) != {field.name for field in fields(Config)}:
+        raise ReplayError(
+            "This file was saved when the rules had other settings. "
+            "Run run_evolution.py again."
         )
 
     wall = build_wall(data["wall"])

@@ -20,7 +20,7 @@ from height_lab import BAR_HEIGHT, draw_lab, handle_event, make_bar
 from height_slider import NO_START, STRIP_HEIGHTS
 from network_climber import NO_NEW_MOVES
 from pictures import WallPicture
-from rules import BALANCE, ENERGY, REACH
+from rules import BALANCE, ENERGY, REACH, STRENGTH
 from test_drawing import click, count_pixels, no_screen, press  # noqa: F401
 from test_height_slider import SEED, careful_chooser, make_lab  # noqa: F401
 
@@ -138,11 +138,12 @@ def test_every_box_has_the_color_of_its_ending(window, monkeypatch):
         FINISHED: BOX_FINISHED_COLOR,
         REACH: BOX_FELL_COLOR,
         BALANCE: BOX_FELL_COLOR,
+        STRENGTH: BOX_FELL_COLOR,
         ENERGY: BOX_ENERGY_COLOR,
         NO_NEW_MOVES: BOX_NO_MOVES_COLOR,
         NO_START: BOX_NO_START_COLOR,
     }
-    assert len(set(colors.values())) == 5  # both falls are red
+    assert len(set(colors.values())) == 5  # all three falls are red
     endings = (list(colors) * 3)[:13]
     strip = dict(zip(STRIP_HEIGHTS, endings))
     monkeypatch.setitem(window.lab._strips, SEED, strip)

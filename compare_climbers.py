@@ -24,7 +24,7 @@ from network_climber import (
     random_chooser,
 )
 from random_wall import make_random_wall
-from rules import BALANCE, ENERGY, REACH, load_config
+from rules import BALANCE, ENERGY, REACH, STRENGTH, load_config
 
 PROJECT_FOLDER = Path(__file__).parent
 CONFIDENCE_LEVELS = (0.5, 0.7, 0.8, 0.9, 0.95, 0.98, 0.99)
@@ -52,7 +52,7 @@ def count_endings(attempts):
     endings = Counter(attempt.ending for attempt in attempts)
     return {
         "finished": endings[FINISHED],
-        "fell": endings[REACH] + endings[BALANCE],
+        "fell": endings[REACH] + endings[BALANCE] + endings[STRENGTH],
         "no energy": endings[ENERGY],
         "no new moves": endings[NO_NEW_MOVES],
     }

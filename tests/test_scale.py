@@ -1,5 +1,6 @@
 """Climbers of another height: do the networks get distances they understand?"""
 
+import math
 from dataclasses import asdict, replace
 
 import pytest
@@ -14,7 +15,7 @@ from random_wall import make_random_wall
 from rules import Move, State
 from test_rules import BODY, CONFIG, START, WALL, make_wall
 
-OWN = {"height": 160.7}  # BODY in test_rules.py is made from this
+OWN = {"height": 160.7, "hand_strength": math.inf}  # BODY in test_rules.py is made from this
 SEEDS = range(12)  # not in any of the three groups
 
 # One position, to work out by hand. The hips are at (100, 100).

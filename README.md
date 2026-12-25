@@ -25,19 +25,21 @@ Without any changes, the climber uses the measurements in `climber.example.json`
 Copy-Item climber.example.json climber.json
 ```
 
-All values are in centimeters, measured without shoes. Only `height` is required. Leave the others as `null` if you don't know them.
+Lengths are in centimeters, measured without shoes. `weight` and `hand_strength` are in kilograms. Only `height` is required. Leave the others as `null` if you don't know them.
 
 - `height`: from the floor to the top of your head.
 - `arm_span`: from fingertip to fingertip, with your arms stretched out to the sides. Without it, your height is used.
 - `hip_height`: from the floor to your hip joint. Without it, it is estimated from your height.
 - `shoulder_height`: from the floor to your shoulder joint. Without it, it is estimated from your height.
 - `standing_reach`: from the floor to your fingertips, with one arm straight up. It doesn't change the climber. `main.py` only prints how far it is from the model's reach.
+- `weight`: your body weight. Without it, it is estimated as 22 x your height in meters, squared.
+- `hand_strength`: the most that one hand can hold, as a weight hanging from it. Without it, half of your weight is used. A climber like that can just hang from both hands.
 
 The scripts print which of the two files they used. `replay.py` uses neither: it reads the measurements saved with the run. `climber.json` is in `.gitignore`, so your measurements stay on your computer. The files in `results/` contain a copy of them, and that folder is ignored too.
 
 ## Settings
 
-The settings for energy, balance, leg folding and body position are in `config.json`.
+The settings for energy, balance, leg folding, body position and the force on the hands are in `config.json`.
 
 ## Controls
 

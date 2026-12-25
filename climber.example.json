@@ -3,5 +3,7 @@
   "arm_span": null,
   "standing_reach": null,
   "hip_height": null,
-  "shoulder_height": null
+  "shoulder_height": null,
+  "weight": null,
+  "hand_strength": null
 }

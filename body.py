@@ -1,4 +1,4 @@
-"""Turn a person's measurements into the body lengths of the climber (in cm)."""
+"""Turn a person's measurements into the climber's body. Lengths in cm, weights in kg."""
 
 import json
 from dataclasses import dataclass
@@ -6,6 +6,9 @@ from dataclasses import dataclass
 # The heights (in cm) that a climber can be scaled to.
 MIN_HEIGHT = 140
 MAX_HEIGHT = 200
+
+# These measurements are in kg, so they don't grow with the height.
+NOT_LENGTHS = ("weight", "hand_strength")
 
 
 @dataclass(frozen=True)
@@ -19,6 +22,8 @@ class Body:
     forearm: float  # includes the hand
     thigh: float
     lower_leg: float  # includes the foot
+    weight: float  # kg
+    hand_strength: float  # kg; the most that one hand can hold
 
     @property
     def arm_length(self):
@@ -48,6 +53,7 @@ def scale_measurements(measurements, new_height):
 
     Returns a new dictionary, so the given one does not change. Missing (null)
     measurements stay None, and build_body then estimates them from the new height.
+    Weight and hand strength are not lengths, so they stay the same.
     """
     if not MIN_HEIGHT <= new_height <= MAX_HEIGHT:
         raise ValueError(
@@ -55,7 +61,7 @@ def scale_measurements(measurements, new_height):
         )
     ratio = new_height / measurements["height"]
     return {
-        name: None if value is None else value * ratio
+        name: value if value is None or name in NOT_LENGTHS else value * ratio
         for name, value in measurements.items()
     }
 
@@ -74,6 +80,10 @@ def build_body(measurements):
         measurements, "shoulder_height", 0.818 * height
     )
 
+    weight = measured_or_estimate(measurements, "weight", 22 * (height / 100) ** 2)
+    # Half the weight in each hand is just enough to hang from both.
+    hand_strength = measured_or_estimate(measurements, "hand_strength", weight / 2)
+
     shoulder_width = 0.20 * height
     arm_length = (arm_span - shoulder_width) / 2
     leg_length = hip_height
@@ -88,6 +98,8 @@ def build_body(measurements):
         forearm=0.58 * arm_length,
         thigh=0.46 * leg_length,
         lower_leg=0.54 * leg_length,
+        weight=weight,
+        hand_strength=hand_strength,
     )
 
 

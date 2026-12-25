@@ -2,6 +2,7 @@
 
 import copy
 import json
+import math
 import threading
 from dataclasses import replace
 
@@ -26,7 +27,7 @@ from network_climber import choose_highest, climb, peeking_chooser
 from random_wall import make_random_wall
 from test_rules import CONFIG, make_wall
 
-OWN = {"height": 160.7, "arm_span": None}
+OWN = {"height": 160.7, "arm_span": None, "hand_strength": math.inf}
 SEED = 3  # not in any of the three groups
 
 

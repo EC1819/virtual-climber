@@ -38,7 +38,7 @@ from network_climber import (
     random_chooser,
 )
 from random_wall import TEST_SEEDS, make_random_wall
-from rules import BALANCE, ENERGY, REACH, load_config
+from rules import BALANCE, ENERGY, REACH, STRENGTH, load_config
 from solve_walls import WORKERS
 
 PROJECT_FOLDER = Path(__file__).parent
@@ -211,10 +211,11 @@ def show(data):
         if not climber["fair"]:
             name += " (NOT FAIR)"
         endings = Counter(attempt["ending"] for attempt in climber["attempts"])
+        fell = endings[REACH] + endings[BALANCE] + endings[STRENGTH]
         energy, best = energy_and_best(climber, best_energy)
         text = (
             f"{name:42}{climber['attempts_per_wall']:9,}{endings[FINISHED]:9}"
-            f"{endings[REACH] + endings[BALANCE]:6}{endings[ENERGY]:8}"
+            f"{fell:6}{endings[ENERGY]:8}"
             f"{endings[NO_NEW_MOVES]:8}{endings[OUT_OF_MOVES]:8}"
         )
         text += "       -         -" if energy is None else f"{energy:8.2f}{best:10.2f}"

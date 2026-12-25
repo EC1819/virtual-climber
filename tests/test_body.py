@@ -5,6 +5,7 @@ import json
 import pytest
 
 from body import (
+    NOT_LENGTHS,
     build_body,
     load_climber_measurements,
     scale_measurements,
@@ -39,6 +40,8 @@ def test_estimates_are_used_when_values_are_null():
     assert body.thigh == pytest.approx(24.38)  # 46% of 53
     assert body.lower_leg == pytest.approx(28.62)  # 54% of 53
     assert body.torso == pytest.approx(28.8)  # 81.8 - 53
+    assert body.weight == pytest.approx(22)  # 22 x 1 meter squared
+    assert body.hand_strength == pytest.approx(11)  # half of 22
 
 
 def test_measured_values_replace_estimates():
@@ -49,6 +52,20 @@ def test_measured_values_replace_estimates():
     assert body.arm_length == pytest.approx(45)  # (110 - 20) / 2
     assert body.leg_length == pytest.approx(50)
     assert body.torso == pytest.approx(30)
+
+
+def test_weight_and_hand_strength():
+    # 22 x 1.6 squared = 56.32
+    estimated = build_body(ALL_MEASURED)
+    assert estimated.weight == pytest.approx(56.32)
+    assert estimated.hand_strength == pytest.approx(28.16)
+
+    # A measured weight also changes the estimate of the strength.
+    heavy = build_body({**ALL_MEASURED, "weight": 70, "hand_strength": None})
+    assert (heavy.weight, heavy.hand_strength) == (70, 35)
+
+    strong = build_body({**ALL_MEASURED, "weight": 70, "hand_strength": 50})
+    assert (strong.weight, strong.hand_strength) == (70, 50)
 
 
 def test_one_measured_value_leaves_the_other_estimates_alone():
@@ -112,8 +129,20 @@ def test_every_body_length_is_scaled():
     body = build_body(ALL_MEASURED)
     taller = build_body(scale_measurements(ALL_MEASURED, 200))
 
-    expected = {name: 1.25 * length for name, length in vars(body).items()}
-    assert vars(taller) == pytest.approx(expected)
+    lengths = [name for name in vars(body) if name not in NOT_LENGTHS]
+    assert len(lengths) == 9
+    for name in lengths:
+        assert getattr(taller, name) == pytest.approx(1.25 * getattr(body, name))
+
+
+def test_weight_and_hand_strength_are_not_scaled():
+    measured = {**ALL_MEASURED, "weight": 60, "hand_strength": 40}
+    scaled = scale_measurements(measured, 200)
+    assert (scaled["weight"], scaled["hand_strength"]) == (60, 40)
+
+    # Without a measured weight, it is estimated again: 22 x 2 squared = 88.
+    body = build_body(scale_measurements(ALL_MEASURED, 200))
+    assert (body.weight, body.hand_strength) == pytest.approx((88, 44))
 
 
 def test_missing_measurements_stay_missing():

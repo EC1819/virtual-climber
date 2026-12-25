@@ -5,5 +5,9 @@
   "grid_step": 5,
   "balance_margin": 10,
   "min_leg_fold": 0.4,
-  "centering_distance": 50
+  "centering_distance": 50,
+  "effort_cost": 5,
+  "crossing_cost": 3,
+  "effort_weight": 0.5,
+  "wall_distance": 0.15
 }

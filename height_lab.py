@@ -51,7 +51,7 @@ from network import OutOfDateError
 from network_climber import NO_NEW_MOVES
 from pictures import WallPicture
 from replay_network import message_for
-from rules import BALANCE, ENERGY, REACH, load_config
+from rules import BALANCE, ENERGY, REACH, STRENGTH, load_config
 
 # All in pixels
 BAR_HEIGHT = 100  # the slider and the strip, below the wall and the panel
@@ -65,6 +65,7 @@ BOX_COLORS = {
     FINISHED: BOX_FINISHED_COLOR,
     REACH: BOX_FELL_COLOR,
     BALANCE: BOX_FELL_COLOR,
+    STRENGTH: BOX_FELL_COLOR,
     ENERGY: BOX_ENERGY_COLOR,
     NO_NEW_MOVES: BOX_NO_MOVES_COLOR,
     NO_START: BOX_NO_START_COLOR,

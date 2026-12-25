@@ -37,7 +37,7 @@ from final_comparison import describe_attempt, fingerprint, save
 from network import OutOfDateError, check_up_to_date
 from network_climber import NO_NEW_MOVES, climb
 from random_wall import HEIGHT_TEST_SEEDS, VALIDATION_SEEDS, make_random_wall
-from rules import BALANCE, ENERGY, REACH, load_config
+from rules import BALANCE, ENERGY, REACH, STRENGTH, load_config
 from solve_walls import solve_all
 
 PROJECT_FOLDER = Path(__file__).parent
@@ -145,9 +145,10 @@ def show(climbs):
 
     def print_row(label, name, attempts):
         endings = Counter(attempt["ending"] for attempt in attempts)
+        fell = endings[REACH] + endings[BALANCE] + endings[STRENGTH]
         print(
             f"{label:>6}{len(attempts):7}  {name:12}{endings[FINISHED]:9}"
-            f"{endings[REACH] + endings[BALANCE]:6}{endings[ENERGY]:11}"
+            f"{fell:6}{endings[ENERGY]:11}"
             f"{endings[NO_NEW_MOVES]:14}"
         )
 

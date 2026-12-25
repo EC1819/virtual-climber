@@ -39,7 +39,8 @@ def saved_file(tmp_path):
     )
     history = evolve(1, settings, BODY, WALL, CONFIG)
     path = tmp_path / "seed_1.json"
-    save_results(path, 1, history, {"height": 160.7}, WALL, CONFIG, settings)
+    measurements = {"height": 160.7, "hand_strength": math.inf}  # as BODY
+    save_results(path, 1, history, measurements, WALL, CONFIG, settings)
     return path, history
 
 
@@ -79,6 +80,16 @@ def test_file_without_a_wall_is_an_error(saved_file):
     del data["wall"]
     path.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(ReplayError, match="without its wall"):
+        load_run(path)
+
+
+def test_file_from_before_weight_and_strength_is_an_error(saved_file):
+    path, _ = saved_file
+    data = json.loads(path.read_text(encoding="utf-8"))
+    for name in ("effort_cost", "crossing_cost", "effort_weight", "wall_distance"):
+        del data["config"][name]
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ReplayError, match="Run run_evolution.py again"):
         load_run(path)
 
 

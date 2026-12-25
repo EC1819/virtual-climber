@@ -10,7 +10,7 @@ from attempt import FINISHED
 from chosen_climber import build_climbers
 from network import MoveNetwork, OutOfDateError, WasteNetwork
 from random_wall import HEIGHT_TEST_SEEDS, VALIDATION_SEEDS, make_random_wall
-from rules import ENERGY, REACH
+from rules import BALANCE, ENERGY, REACH, STRENGTH
 from test_rules import CONFIG
 
 OWN = {"height": 160, "arm_span": None}
@@ -202,6 +202,15 @@ def test_an_interrupted_test_saves_and_shows_nothing(script, monkeypatch, capsys
         compare_heights.main(["--test"])
     assert not (script.folder / "height_test.json").exists()
     assert printed_rows(capsys.readouterr().out) == []
+
+
+def test_all_three_falls_are_counted(capsys):
+    attempts = [{"ending": ending} for ending in (REACH, BALANCE, STRENGTH, ENERGY)]
+    compare_heights.show({150: {"not rescaled": attempts, "rescaled": attempts}})
+
+    rows = printed_rows(capsys.readouterr().out)
+    # finished, fell, no energy, no new moves
+    assert [row[-4:] for row in rows] == [["0", "3", "1", "0"]] * 4
 
 
 def test_walls_that_finished_only_one_way():
