@@ -40,6 +40,7 @@ The settings for energy, balance, leg folding and body position are in `config.j
 - Click a hand or foot, then click the hold it should move to.
 - If both hands share a hold, click it again to switch hands.
 - `Esc` deselects. `R` starts again.
+- `N` shows or hides the hold numbers.
 
 The goal is to get both hands on the red hold.
 
@@ -83,6 +84,7 @@ After running the evolution, watch the best climber of any generation:
 - Left / Right: previous / next generation. `Home` / `End`: first / last.
 - `F`: the first generation that finished.
 - `Space`: pause. `R`: replay from the start.
+- `N`: show or hide the hold numbers.
 
 ## Results
 
@@ -262,6 +264,7 @@ What it shows:
 This shows the chosen climber on the random wall of that seed. The panel shows how sure the first network was that the current move works, and how much energy the second one expected it to waste. The guess can be a little below 0, although no real move wastes less than 0.
 
 - `Space`: pause. `R`: replay from the start.
+- `N`: show or hide the hold numbers.
 - Some validation walls to try: 20000 (it finishes), 20003 (it falls) and 20018 (it runs out of energy). These endings are for my measurements.
 - Test walls (seeds 40000 to 40249) only work after the final test was run.
 

@@ -17,12 +17,9 @@ from body import build_body, load_climber_measurements
 from chosen_climber import load_climbers
 from drawing import (
     MARGIN,
-    draw_climber,
     draw_energy,
     draw_help,
-    draw_holds,
     draw_text,
-    draw_wall,
     open_window,
     panel_x,
 )
@@ -30,11 +27,12 @@ from features import move_features, waste_features
 from final_comparison import PROJECT_FOLDER, RESULT_FILE, describe_attempt
 from network import OutOfDateError, chance_works, predict_waste
 from network_climber import NO_NEW_MOVES, climb
+from pictures import WallPicture, draw_climber
 from playback import Player, ReplayError, SavedRun
 from random_wall import TEST_SEEDS, is_usable, make_random_wall
 from rules import PositionCache, load_config
 
-HELP_LINES = ("Space: pause", "R: replay")
+HELP_LINES = ("Space: pause", "R: replay", "N: show / hide numbers")
 
 
 @dataclass(frozen=True)
@@ -121,13 +119,12 @@ def message_for(frame, attempt):
     return frame.message
 
 
-def draw_replay(surface, replay):
+def draw_replay(surface, replay, wall_picture):
     player = replay.player
     run = player.run
     frame = player.frame()
-    draw_wall(surface, run.wall)
+    wall_picture.draw(surface)
     draw_climber(surface, run.wall, run.body, frame.pose, frame.moving_limb)
-    draw_holds(surface, run.wall)
 
     x = panel_x(surface)
     y = draw_text(surface, f"Wall {run.seed}", x, MARGIN, 26)
@@ -161,6 +158,7 @@ def handle_key(key, player):
 def show(replay):
     """Open the window and play until the user closes it."""
     surface = open_window(replay.player.run.wall)
+    wall_picture = WallPicture(replay.player.run.wall)
     clock = pygame.time.Clock()
     running = True
     while running:
@@ -169,7 +167,8 @@ def show(replay):
                 running = False
             elif event.type == pygame.KEYDOWN:
                 handle_key(event.key, replay.player)
-        draw_replay(surface, replay)
+                wall_picture.handle_key(event.key)
+        draw_replay(surface, replay, wall_picture)
         pygame.display.flip()
         # As in replay.py: at most 60 pictures per second, and no skipping ahead.
         replay.player.advance(min(clock.tick(60) / 1000, 0.1))

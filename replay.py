@@ -7,15 +7,13 @@ import pygame
 
 from drawing import (
     MARGIN,
-    draw_climber,
     draw_energy,
     draw_help,
-    draw_holds,
     draw_text,
-    draw_wall,
     open_window,
     panel_x,
 )
+from pictures import WallPicture, draw_climber
 from playback import Player, ReplayError, load_run
 
 HELP_LINES = (
@@ -24,15 +22,15 @@ HELP_LINES = (
     "F: first finish",
     "Space: pause",
     "R: replay",
+    "N: show / hide numbers",
 )
 
 
-def draw_replay(surface, player):
+def draw_replay(surface, player, wall_picture):
     run = player.run
     frame = player.frame()
-    draw_wall(surface, run.wall)
+    wall_picture.draw(surface)
     draw_climber(surface, run.wall, run.body, frame.pose, frame.moving_limb)
-    draw_holds(surface, run.wall)
 
     x = panel_x(surface)
     attempt = player.playback.attempt
@@ -73,6 +71,7 @@ def handle_key(key, player):
 def show(player):
     """Open the window and play until the user closes it."""
     surface = open_window(player.run.wall)
+    wall_picture = WallPicture(player.run.wall)
     clock = pygame.time.Clock()
     running = True
     while running:
@@ -81,7 +80,8 @@ def show(player):
                 running = False
             elif event.type == pygame.KEYDOWN:
                 handle_key(event.key, player)
-        draw_replay(surface, player)
+                wall_picture.handle_key(event.key)
+        draw_replay(surface, player, wall_picture)
         pygame.display.flip()
         # tick waits, so there are at most 60 pictures per second, and returns
         # the milliseconds since the last one. min() stops the replay from
