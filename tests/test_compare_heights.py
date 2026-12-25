@@ -1,13 +1,16 @@
 import json
 from dataclasses import asdict
+from types import SimpleNamespace
 
 import pytest
 import torch
 
 import compare_heights
+from attempt import FINISHED
 from chosen_climber import build_climbers
 from network import MoveNetwork, OutOfDateError, WasteNetwork
-from random_wall import VALIDATION_SEEDS, make_random_wall
+from random_wall import HEIGHT_TEST_SEEDS, VALIDATION_SEEDS, make_random_wall
+from rules import ENERGY, REACH
 from test_rules import CONFIG
 
 OWN = {"height": 160, "arm_span": None}
@@ -75,54 +78,144 @@ def test_answers_for_another_body_are_refused_and_kept(tmp_path, solver_calls):
     assert path.read_bytes() == before
 
 
-def test_whole_script_uses_only_validation_walls(
-    tmp_path, solver_calls, monkeypatch, capsys
-):
+@pytest.fixture
+def script(tmp_path, solver_calls, monkeypatch):
+    """The whole script with two heights, untrained networks and temporary files.
+
+    Returns what it did. The new test walls are never made here: another wall that
+    is in no group takes their place.
+    """
     torch.manual_seed(0)
     networks = MoveNetwork(), WasteNetwork()
-    asked_heights = []
-    climbs = []  # (seed of the wall, height of the climber)
+    did = SimpleNamespace(asked_heights=[], climbs=[], folder=tmp_path / "results")
     seed_of = {}  # wall number in memory -> seed
 
     def fake_load_climbers(measurements, settings, height=None):
         assert measurements == OWN  # the networks belong to my own body
-        asked_heights.append(height)
+        did.asked_heights.append(height)
         scale = 1.0 if height is None else measurements["height"] / height
         return build_climbers(*networks, CLIMBING, scale)
 
     def watched_wall(seed):
-        wall = make_random_wall(seed)
+        wall = make_random_wall(seed % 10000)
         seed_of[id(wall)] = seed, wall  # keeping the wall keeps its number unique
         return wall
 
     def watched_climb(wall, body, config, choose):
-        climbs.append((seed_of[id(wall)][0], round(body.height)))
+        did.climbs.append((seed_of[id(wall)][0], round(body.height)))
         return real_climb(wall, body, config, choose)
 
     real_climb = compare_heights.climb
-    path = tmp_path / "results" / "height_walls.json"
-    monkeypatch.setattr(compare_heights, "HEIGHT_WALLS", path)
-    monkeypatch.setattr(compare_heights, "HEIGHTS", (150, 200))
-    monkeypatch.setattr(compare_heights, "load_climber_measurements", lambda _: OWN)
-    monkeypatch.setattr(compare_heights, "load_config", lambda _: CONFIG)
-    monkeypatch.setattr(compare_heights, "load_climbers", fake_load_climbers)
-    monkeypatch.setattr(compare_heights, "make_random_wall", watched_wall)
-    monkeypatch.setattr(compare_heights, "climb", watched_climb)
+    for name, value in {
+        "HEIGHT_WALLS": did.folder / "height_walls.json",
+        "HEIGHT_TEST": did.folder / "height_test.json",
+        "HEIGHTS": (150, 200),
+        "load_climber_measurements": lambda folder: OWN,
+        "load_config": lambda path: CONFIG,
+        "load_climbers": fake_load_climbers,
+        "make_random_wall": watched_wall,
+        "climb": watched_climb,
+        "fingerprint": lambda path: "fingerprint of " + path.name,
+    }.items():
+        monkeypatch.setattr(compare_heights, name, value)
+    return did
 
-    compare_heights.main()
 
-    assert asked_heights == [None, 150, 200]
+def printed_rows(text):
+    rows = [line.split() for line in text.splitlines()]
+    return [row for row in rows if row and row[0] in ("150", "200", "all")]
+
+
+@pytest.mark.parametrize(
+    "arguments, seeds, file_name",
+    [
+        ([], VALIDATION_SEEDS, "height_walls.json"),
+        (["--test"], HEIGHT_TEST_SEEDS, "height_test.json"),
+    ],
+    ids=["validation", "test"],
+)
+def test_whole_script_uses_only_its_own_walls_and_file(
+    arguments, seeds, file_name, script, solver_calls, capsys
+):
+    compare_heights.main(arguments)
+
+    assert [solved for solved, _ in solver_calls] == [list(seeds)] * 2
+    assert script.asked_heights == [None, 150, 200]
     # Only the walls that height can climb, once without and once with rescaling.
-    first_three = list(VALIDATION_SEEDS)[:3]
-    assert climbs == [
-        (seed, height) for height in (150, 200) for _ in range(2) for seed in first_three
+    assert script.climbs == [
+        (seed, height)
+        for height in (150, 200)
+        for _ in range(2)
+        for seed in seeds[:3]
     ]
-    # It writes one file, and nothing else.
-    written = [file for file in tmp_path.rglob("*") if file.is_file()]
-    assert written == [path]
-    assert json.loads(path.read_text(encoding="utf-8"))["config"] == asdict(CONFIG)
-    # Two rows for each height, and every climb is counted.
-    rows = [line.split() for line in capsys.readouterr().out.splitlines()]
-    rows = [row for row in rows if row and row[0] in ("150", "200")]
-    assert len(rows) == 4
-    assert all(sum(int(number) for number in row[-4:]) == 3 for row in rows)
+    assert [file.name for file in script.folder.iterdir()] == [file_name]
+    data = json.loads((script.folder / file_name).read_text(encoding="utf-8"))
+    assert data["config"] == asdict(CONFIG)
+    assert data["measurements"] == OWN
+
+    # Two rows for each height and two for all of them. Every climb is counted.
+    rows = printed_rows(capsys.readouterr().out)
+    assert [row[0] for row in rows] == ["150", "150", "200", "200", "all", "all"]
+    for row in rows:
+        walls = 6 if row[0] == "all" else 3
+        assert int(row[1]) == sum(int(number) for number in row[-4:]) == walls
+
+
+def test_the_fair_test_runs_once_and_is_then_only_shown(script, solver_calls, capsys):
+    compare_heights.main(["--test"])
+    path = script.folder / "height_test.json"
+    before = path.read_bytes()
+    first_rows = printed_rows(capsys.readouterr().out)
+    solver_calls.clear()
+    script.climbs.clear()
+
+    compare_heights.main(["--test"])
+
+    assert path.read_bytes() == before
+    assert (solver_calls, script.climbs) == ([], [])
+    printed = capsys.readouterr().out
+    assert "already run" in printed
+    assert printed_rows(printed) == first_rows
+
+
+def test_the_fair_test_saves_every_climb_and_what_was_frozen(script):
+    compare_heights.main(["--test"])
+    data = json.loads((script.folder / "height_test.json").read_text(encoding="utf-8"))
+
+    assert list(data["solver"]) == list(data["climbs"]) == ["150", "200"]
+    assert len(data["solver"]["150"]) == 130
+    for by_name in data["climbs"].values():
+        assert list(by_name) == ["not rescaled", "rescaled"]
+        for attempts in by_name.values():
+            assert [attempt["seed"] for attempt in attempts] == [50000, 50001, 50002]
+            assert all(attempt["moves"] for attempt in attempts)
+    assert "confidence_level" in data["climbing"]
+    assert list(data["networks"]) == ["move_network.pt", "waste_network_0.pt"]
+
+
+def test_an_interrupted_test_saves_and_shows_nothing(script, monkeypatch, capsys):
+    def interrupted(*about):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(compare_heights, "climb", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        compare_heights.main(["--test"])
+    assert not (script.folder / "height_test.json").exists()
+    assert printed_rows(capsys.readouterr().out) == []
+
+
+def test_walls_that_finished_only_one_way():
+    def attempts(*endings):
+        return [{"ending": ending} for ending in endings]
+
+    climbs = {
+        150: {
+            "not rescaled": attempts(REACH, REACH, FINISHED, FINISHED),
+            "rescaled": attempts(FINISHED, FINISHED, REACH, FINISHED),
+        },
+        200: {
+            "not rescaled": attempts(ENERGY, REACH),
+            "rescaled": attempts(FINISHED, REACH),
+        },
+    }
+    assert compare_heights.finished_by_one(climbs) == (1, 3)

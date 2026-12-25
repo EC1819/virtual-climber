@@ -194,7 +194,7 @@ def test_changing_the_height_changes_nothing_else(make_lab, tmp_path):
 
 
 def test_test_walls_are_refused(make_lab):
-    for seed in (40000, 40249, -1):
+    for seed in (40000, 40249, 50000, 50129, -1):
         with pytest.raises(RefusedWallError):
             make_lab(seed)
 

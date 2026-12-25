@@ -15,6 +15,7 @@ import torch
 from attempt import Attempt
 from body import build_body, load_climber_measurements
 from chosen_climber import load_climbers
+from compare_heights import HEIGHT_TEST
 from drawing import (
     MARGIN,
     draw_energy,
@@ -29,7 +30,12 @@ from network import OutOfDateError, chance_works, predict_waste
 from network_climber import NO_NEW_MOVES, climb
 from pictures import WallPicture, draw_climber
 from playback import Player, ReplayError, make_player
-from random_wall import TEST_SEEDS, is_usable, make_random_wall
+from random_wall import (
+    HEIGHT_TEST_SEEDS,
+    TEST_SEEDS,
+    is_usable,
+    make_random_wall,
+)
 from rules import load_config
 
 HELP_LINES = ("Space: pause", "R: replay", "N: show / hide numbers")
@@ -76,10 +82,15 @@ def predict_moves(playback, climbers):
 
 
 def load_test_result(seed):
-    """The saved final test, or None if this wall is not a test wall.
+    """The saved final test, or None if this wall is not one of its walls.
 
-    Test walls stay secret until the test was run, so nobody peeks by accident.
+    Test walls stay secret until their test was run, so nobody peeks by accident.
     """
+    if seed in HEIGHT_TEST_SEEDS and not HEIGHT_TEST.exists():
+        raise ReplayError(
+            f"Wall {seed} is a test wall. Run compare_heights.py --test before "
+            "watching it."
+        )
     if seed not in TEST_SEEDS:
         return None
     if not RESULT_FILE.exists():

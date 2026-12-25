@@ -1,4 +1,4 @@
-"""Make random walls from a seed, in three separate groups."""
+"""Make random walls from a seed, in four separate groups."""
 
 import math
 import random
@@ -11,6 +11,7 @@ from wall import Wall
 TRAINING_SEEDS = range(1000, 1500)
 VALIDATION_SEEDS = range(20000, 20130)
 TEST_SEEDS = range(40000, 40250)
+HEIGHT_TEST_SEEDS = range(50000, 50130)  # only for the test of other heights
 
 WIDTH = 200
 HEIGHT = 340

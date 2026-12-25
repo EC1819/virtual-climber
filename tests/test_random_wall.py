@@ -5,6 +5,7 @@ import pytest
 
 from attempt import FINISHED, run_attempt
 from random_wall import (
+    HEIGHT_TEST_SEEDS,
     TEST_SEEDS,
     TRAINING_SEEDS,
     VALIDATION_SEEDS,
@@ -15,7 +16,7 @@ from solve_walls import solve_seed
 from solver import cheapest_finish
 from test_rules import BODY, CONFIG
 
-MANY_SEEDS = range(500)  # not in any of the three groups
+MANY_SEEDS = range(500)  # not in any of the four groups
 
 
 def test_same_seed_gives_the_same_wall():
@@ -54,10 +55,23 @@ def test_holds_follow_the_recipe():
 
 
 def test_groups_share_no_seeds():
-    groups = [set(TRAINING_SEEDS), set(VALIDATION_SEEDS), set(TEST_SEEDS)]
+    groups = [
+        set(TRAINING_SEEDS),
+        set(VALIDATION_SEEDS),
+        set(TEST_SEEDS),
+        set(HEIGHT_TEST_SEEDS),
+    ]
 
-    assert [len(group) for group in groups] == [500, 130, 250]
-    assert len(set.union(*groups)) == 500 + 130 + 250
+    assert [len(group) for group in groups] == [500, 130, 250, 130]
+    assert len(set.union(*groups)) == 500 + 130 + 250 + 130
+
+
+def test_groups_never_change():
+    ends = [
+        (seeds[0], seeds[-1])
+        for seeds in (TRAINING_SEEDS, VALIDATION_SEEDS, TEST_SEEDS, HEIGHT_TEST_SEEDS)
+    ]
+    assert ends == [(1000, 1499), (20000, 20129), (40000, 40249), (50000, 50129)]
 
 
 def test_wall_with_a_start_nobody_can_hold_is_not_usable():

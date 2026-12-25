@@ -104,6 +104,17 @@ def test_test_walls_are_refused_until_the_result_is_saved(tmp_path, monkeypatch)
     assert load_test_result(40000) == {"climbers": []}
 
 
+def test_height_test_walls_are_refused_until_that_test_was_run(tmp_path, monkeypatch):
+    path = tmp_path / "height_test.json"
+    monkeypatch.setattr(replay_network, "HEIGHT_TEST", path)
+
+    for seed in (50000, 50129):
+        with pytest.raises(ReplayError, match="--test"):
+            load_test_result(seed)
+    path.write_text("{}", encoding="utf-8")
+    assert load_test_result(50000) is None  # not a wall of the final test
+
+
 def test_predictions_are_about_the_moves_that_were_played(climbers):
     replay = make_replay(0, BODY, CONFIG, peeking_climbers(climbers, 0))
     playback = replay.player.playback

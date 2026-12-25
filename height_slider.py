@@ -8,7 +8,12 @@ from body import MAX_HEIGHT, MIN_HEIGHT, build_body, scale_measurements
 from network_climber import climb
 from playback import make_player
 from pose import build_pose
-from random_wall import TEST_SEEDS, is_usable, make_random_wall
+from random_wall import (
+    HEIGHT_TEST_SEEDS,
+    TEST_SEEDS,
+    is_usable,
+    make_random_wall,
+)
 from rules import find_position, start_state
 from solve_walls import solve_seed
 
@@ -67,7 +72,7 @@ def feet_and_inches(height):
 
 
 def check_wall_allowed(seed):
-    if seed in TEST_SEEDS:
+    if seed in TEST_SEEDS or seed in HEIGHT_TEST_SEEDS:
         raise RefusedWallError(
             f"Wall {seed} is a test wall. This window doesn't use those."
         )
