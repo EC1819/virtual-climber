@@ -8,15 +8,15 @@ from functools import partial
 
 import numpy as np
 
-from body import build_body, load_climber_measurements
-from features import WASTE_FEATURE_COUNT, waste_features
-from practice_data import DATA_FOLDER, PROJECT_FOLDER
+from body import build_body, lengths_only, load_climber_measurements
+from features import WASTE_FEATURE_COUNT, describe_body, waste_features
+from practice_data import DATA_FOLDER, PROJECT_FOLDER, practice_climbers
 from random_wall import TRAINING_SEEDS, VALIDATION_SEEDS, is_usable, make_random_wall
 from rules import PositionCache, is_finished, load_config
 from solve_walls import WORKERS
 from solver import energy_needed, reachable_moves, wasted_energy
 
-# (name, seeds, positions per wall)
+# (name, seeds, positions for each climber on a wall)
 GROUPS = (
     ("training", TRAINING_SEEDS, 60),
     ("validation", VALIDATION_SEEDS, 30),
@@ -26,15 +26,30 @@ GROUPS = (
 def waste_examples(seed, position_count, body, config):
     """The features and wasted energy of moves on the random wall of this seed.
 
-    Picks random positions that can still finish, and uses every move that works
-    from them. Gives two empty lists if the wall has no possible finish.
+    The climbers are the ones of practice_data.py. Gives two empty lists if none of
+    them can finish.
     """
     wall = make_random_wall(seed)
-    if not is_usable(wall, body, config):
-        return [], []
+    rng = random.Random(seed)
+    features = []
+    wastes = []
+    for climber in practice_climbers(seed, body):
+        if is_usable(wall, climber, config):
+            more = climber_examples(wall, climber, position_count, config, rng)
+            features += more[0]
+            wastes += more[1]
+    return features, wastes
 
-    cache = PositionCache(body, wall, config)
-    moves_from = reachable_moves(body, wall, config, cache)
+
+def climber_examples(wall, climber, position_count, config, rng):
+    """The examples of one climber.
+
+    Picks random positions that can still finish, and uses every move that works
+    from them.
+    """
+    own_body = describe_body(climber, climber.height)  # it practices at its own height
+    cache = PositionCache(climber, wall, config)
+    moves_from = reachable_moves(climber, wall, config, cache)
     needed = energy_needed(moves_from, wall)
     # Every state here can be reached from the start. So if the start cannot
     # finish, none of them can, and this list is empty.
@@ -42,14 +57,15 @@ def waste_examples(seed, position_count, body, config):
         state for state in moves_from if state in needed and not is_finished(state, wall)
     ]
 
-    rng = random.Random(seed)
     picked = rng.sample(can_finish, min(position_count, len(can_finish)))
     features = []
     wastes = []
     for state in picked:
         position, _ = cache.find_position(state)
         for move, new_state, cost in moves_from[state]:
-            features.append(waste_features(state, move, wall, position.hip_center))
+            features.append(
+                waste_features(state, move, wall, position.hip_center, own_body)
+            )
             wastes.append(wasted_energy(state, new_state, cost, needed))
     return features, wastes
 
@@ -73,7 +89,7 @@ def make_waste_data(seeds, position_count, body, config):
             if number % 50 == 0 or number == len(seeds):
                 print(f"{number} of {len(seeds)} walls", flush=True)
     return {
-        # reshape keeps 27 columns even if there are no examples at all.
+        # reshape keeps 28 columns even if there are no examples at all.
         "features": np.array(all_features, dtype=np.float32).reshape(
             -1, WASTE_FEATURE_COUNT
         ),
@@ -95,7 +111,7 @@ def main():
         # As in practice_data.py, so that we notice if the data is out of date.
         np.savez(
             path,
-            measurements=json.dumps(measurements),
+            measurements=json.dumps(lengths_only(measurements)),
             config=json.dumps(asdict(config)),
             **data,
         )

@@ -87,14 +87,13 @@ def script(tmp_path, solver_calls, monkeypatch):
     """
     torch.manual_seed(0)
     networks = MoveNetwork(), WasteNetwork()
-    did = SimpleNamespace(asked_heights=[], climbs=[], folder=tmp_path / "results")
+    did = SimpleNamespace(own_bodies=[], climbs=[], folder=tmp_path / "results")
     seed_of = {}  # wall number in memory -> seed
 
-    def fake_load_climbers(measurements, settings, height=None):
+    def fake_load_climbers(measurements, settings, own_body):
         assert measurements == OWN  # the networks belong to my own body
-        did.asked_heights.append(height)
-        scale = 1.0 if height is None else measurements["height"] / height
-        return build_climbers(*networks, CLIMBING, scale)
+        did.own_bodies.append(own_body)
+        return build_climbers(*networks, CLIMBING, own_body)
 
     def watched_wall(seed):
         wall = make_random_wall(seed % 10000)
@@ -140,7 +139,14 @@ def test_whole_script_uses_only_its_own_walls_and_file(
     compare_heights.main(arguments)
 
     assert [solved for solved, _ in solver_calls] == [list(seeds)] * 2
-    assert script.asked_heights == [None, 150, 200]
+    # Each height, without and with rescaling. The networks practiced at 160 cm, and
+    # the estimated hand strength is always half of the weight.
+    assert [(own.strength_ratio, own.scale) for own in script.own_bodies] == [
+        (0.5, 1),
+        (0.5, pytest.approx(160 / 150)),
+        (0.5, 1),
+        (0.5, pytest.approx(0.8)),
+    ]
     # Only the walls that height can climb, once without and once with rescaling.
     assert script.climbs == [
         (seed, height)

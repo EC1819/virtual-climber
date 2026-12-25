@@ -12,7 +12,13 @@ import pygame
 import torch
 
 from attempt import FINISHED
-from body import MAX_HEIGHT, MIN_HEIGHT, load_climber_measurements
+from body import (
+    MAX_HEIGHT,
+    MIN_HEIGHT,
+    build_body,
+    load_climber_measurements,
+    scale_measurements,
+)
 from chosen_climber import load_climbers
 from climber_picture import draw_climber
 from colors import (
@@ -38,6 +44,7 @@ from drawing import (
     panel_x,
     window_size,
 )
+from features import describe_body
 from height_slider import (
     NO_START,
     STRIP_HEIGHTS,
@@ -253,7 +260,9 @@ def load_lab(seed):
         settings = asdict(config)
 
         def chooser_for(height):
-            return load_climbers(measurements, settings, height).chosen
+            body = build_body(scale_measurements(measurements, height))
+            own_body = describe_body(body, measurements["height"])
+            return load_climbers(measurements, settings, own_body).chosen
 
         return HeightLab(seed, measurements, config, chooser_for)
     except FileNotFoundError as error:

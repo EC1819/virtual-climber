@@ -24,7 +24,7 @@ from replay_network import (
     message_for,
 )
 from rules import BALANCE, ENERGY, REACH
-from test_rules import BODY, CONFIG
+from test_rules import BODY, CONFIG, OWN_BODY
 
 SEEDS = range(12)  # not in any of the three groups
 FAR_FUTURE = 1000
@@ -38,7 +38,7 @@ SETTINGS = {
 @pytest.fixture
 def climbers():
     torch.manual_seed(0)
-    return build_climbers(MoveNetwork(), WasteNetwork(), SETTINGS)
+    return build_climbers(MoveNetwork(), WasteNetwork(), SETTINGS, OWN_BODY)
 
 
 def peeking_climbers(climbers, seed):
@@ -126,6 +126,7 @@ def test_predictions_are_about_the_moves_that_were_played(climbers):
             replay.attempt.moves[index],
             make_random_wall(0),
             playback.hip_centers[index],
+            OWN_BODY,
         )
         chance = chance_works(climbers.network, torch.tensor([features])).item()
         assert prediction.chance == chance

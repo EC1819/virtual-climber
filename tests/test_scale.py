@@ -8,12 +8,12 @@ import torch
 
 import chosen_climber
 from body import build_body, scale_measurements
-from features import move_features, waste_features
+from features import OwnBody, describe_body, move_features, waste_features
 from network import WASTE_SCALE, MoveNetwork, WasteNetwork, save_network
 from network_climber import Situation, climb, lowest_waste_chooser, network_chooser
 from random_wall import make_random_wall
 from rules import Move, State
-from test_rules import BODY, CONFIG, START, WALL, make_wall
+from test_rules import BODY, CONFIG, OWN_BODY, START, WALL, make_wall
 
 OWN = {"height": 160.7, "hand_strength": math.inf}  # BODY in test_rules.py is made from this
 SEEDS = range(12)  # not in any of the three groups
@@ -31,7 +31,8 @@ HAND_STATE = State(left_hand=2, right_hand=3, left_foot=0, right_foot=1, energy=
 
 def test_numbers_of_a_taller_climber_worked_out_by_hand():
     # The networks practiced at 160 cm and the climber is 200 cm: 160 / 200 = 0.8.
-    about = (HAND_STATE, Move("left_hand", 4), HAND_WALL, HIPS, 160 / 200)
+    own_body = OwnBody(strength_ratio=0.6, scale=160 / 200)
+    about = (HAND_STATE, Move("left_hand", 4), HAND_WALL, HIPS, own_body)
 
     # After the move the limbs are at (150, 200), (120, 150), (90, 40) and (110, 40).
     # Their average is (117.5, 107.5). So the left hand is 32.5 cm to the right of
@@ -39,35 +40,43 @@ def test_numbers_of_a_taller_climber_worked_out_by_hand():
     after = [0.26, 0.74, 0.02, 0.34, -0.22, -0.54, -0.06, -0.54]
     current = [-0.16, 0.4, 0.16, 0.4, -0.08, -0.48, 0.08, -0.48]  # from the hips
     target = [0.4, 0.8]  # 50 cm right and 100 cm up from the hips
-    limb = [1, 0, 0, 0]  # not a distance, so not scaled
-    assert move_features(*about) == pytest.approx(after + current + target + limb)
+    # These are not distances, so they are not scaled: the limb and the strength.
+    others = [1, 0, 0, 0, 0.6]
+    assert move_features(*about) == pytest.approx(after + current + target + others)
 
     finish_from_hips = [0, 1.52]  # 190 cm up
     finish_from_target = [-0.4, 0.72]  # 50 cm left and 90 cm up
     assert waste_features(*about) == pytest.approx(
-        after + current + target + limb + finish_from_hips + finish_from_target + [0]
+        after + current + target + others + finish_from_hips + finish_from_target + [0]
     )
 
 
 def test_finish_number_is_not_scaled():
-    features = waste_features(HAND_STATE, Move("right_hand", 5), HAND_WALL, HIPS, 0.8)
+    own_body = OwnBody(strength_ratio=0.6, scale=0.8)
+    move = Move("right_hand", 5)
+    features = waste_features(HAND_STATE, move, HAND_WALL, HIPS, own_body)
 
     assert features[18:22] == [0, 1, 0, 0]
-    assert features[26] == 1
+    assert features[22] == 0.6
+    assert features[27] == 1
 
 
-def test_scale_1_gives_exactly_the_same_numbers():
-    move = Move("left_hand", 4)
-    for hips in (HIPS, (95.0, 105.0)):
-        about = (HAND_STATE, move, HAND_WALL, hips)
-        assert move_features(*about, 160.7 / 160.7) == move_features(*about)
-        assert waste_features(*about, 160.7 / 160.7) == waste_features(*about)
+def test_own_height_gives_a_scale_of_exactly_1():
+    climber = replace(BODY, weight=60, hand_strength=30)
+    assert describe_body(climber, 160.7) == OwnBody(strength_ratio=0.5, scale=1.0)
+
+    # So the distances are only divided by 100. This is the left hand's hold.
+    numbers = move_features(
+        HAND_STATE, Move("left_hand", 4), HAND_WALL, (95.0, 105.0), OWN_BODY
+    )
+    assert numbers[8:10] == [(80 - 95) / 100, (150 - 105) / 100]
 
 
 def test_every_network_gets_the_scaled_numbers():
     moves = [Move("left_hand", 6), Move("left_hand", 9)]
     situation = Situation(WALL, START, (100, 110), moves)
-    about = [(START, move, WALL, (100, 110), 0.8) for move in moves]
+    own_body = OwnBody(strength_ratio=0.6, scale=0.8)
+    about = [(START, move, WALL, (100, 110), own_body) for move in moves]
     asked = []
 
     def fake_network(features):
@@ -81,12 +90,12 @@ def test_every_network_gets_the_scaled_numbers():
     move_numbers = torch.tensor([move_features(*one) for one in about])
     waste_numbers = torch.tensor([waste_features(*one) for one in about])
 
-    network_chooser(fake_network, 0.9, 0.8)(situation)
+    network_chooser(fake_network, 0.9, own_body)(situation)
     assert len(asked) == 1
     assert torch.equal(asked[0], move_numbers)
 
     asked.clear()
-    lowest_waste_chooser(fake_network, fake_waste_network, 0.9, 0.8)(situation)
+    lowest_waste_chooser(fake_network, fake_waste_network, 0.9, own_body)(situation)
     assert len(asked) == 2
     assert torch.equal(asked[0], move_numbers)
     assert torch.equal(asked[1], waste_numbers)
@@ -106,10 +115,14 @@ def saved_networks(tmp_path, monkeypatch):
 
 
 def test_climbs_at_own_height_are_exactly_the_same(saved_networks):
-    before = chosen_climber.load_climbers(OWN, asdict(CONFIG))
-    now = chosen_climber.load_climbers(OWN, asdict(CONFIG), height=160.7)
     body = build_body(scale_measurements(OWN, 160.7))
     assert body == BODY
+    # A slider at my own height gives the same climber as no slider at all.
+    limited = {**OWN, "hand_strength": 40}
+    before, now = (
+        chosen_climber.load_climbers(OWN, asdict(CONFIG), describe_body(climber, 160.7))
+        for climber in (build_body(limited), build_body(scale_measurements(limited, 160.7)))
+    )
 
     for seed in SEEDS:
         wall = make_random_wall(seed)
@@ -119,16 +132,12 @@ def test_climbs_at_own_height_are_exactly_the_same(saved_networks):
             )
 
 
-def test_load_climbers_works_out_the_scale(saved_networks, monkeypatch):
-    scales = []
-    monkeypatch.setattr(
-        chosen_climber,
-        "build_climbers",
-        lambda network, waste_network, climbing, scale: scales.append(scale),
-    )
+def test_what_a_taller_climber_knows_about_itself(saved_networks):
+    measured = {"height": 160.7, "weight": 60, "hand_strength": 45}
+    taller = build_body(scale_measurements(measured, 200))
+    own_body = describe_body(taller, 160.7)
+    # The weight and strength stay the same: 45 / 60. The scale is 160.7 / 200.
+    assert own_body == OwnBody(strength_ratio=0.75, scale=pytest.approx(0.8035))
 
-    chosen_climber.load_climbers(OWN, asdict(CONFIG))
-    chosen_climber.load_climbers(OWN, asdict(CONFIG), height=160.7)
-    chosen_climber.load_climbers(OWN, asdict(CONFIG), height=200)
-
-    assert scales == [1.0, 1.0, pytest.approx(0.8035)]  # 160.7 / 200
+    climbers = chosen_climber.load_climbers(OWN, asdict(CONFIG), own_body)
+    assert climbers.own_body == own_body

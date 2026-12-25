@@ -8,8 +8,14 @@ import torch
 
 from attempt import FINISHED, Attempt
 from compare_rules import best_waste_level, energy_when_both_finish, should_keep
-from features import WASTE_FEATURE_COUNT, move_features, waste_features
+from features import (
+    WASTE_FEATURE_COUNT,
+    describe_body,
+    move_features,
+    waste_features,
+)
 from network import MoveNetwork, WasteNetwork, load_network, predict_waste, save_network
+from practice_data import practice_climbers
 from random_wall import is_usable, make_random_wall
 from rules import (
     ENERGY,
@@ -128,14 +134,18 @@ def test_wall_without_a_finish_needs_nothing():
     assert energy_needed(reachable_moves(BODY, IMPOSSIBLE, CONFIG), IMPOSSIBLE) == {}
 
 
-def test_27_numbers_worked_out_by_hand():
+def test_28_numbers_worked_out_by_hand():
     wall = make_wall(
         {0: (90, 40), 1: (110, 40), 2: (80, 150), 3: (120, 150), 4: (100, 200), 5: (150, 290)}
     )
     wall = replace(wall, finish={"left_hand": 5, "right_hand": 5})
     state = State(left_hand=2, right_hand=3, left_foot=0, right_foot=1, energy=100)
 
-    features = waste_features(state, Move("left_hand", 4), wall, hip_center=(100, 100))
+    # A climber of 60 kg that can hold 45 kg with one hand: 45 / 60 = 0.75.
+    climber = replace(BODY, weight=60, hand_strength=45)
+    own_body = describe_body(climber, practiced_height=160.7)
+
+    features = waste_features(state, Move("left_hand", 4), wall, (100, 100), own_body)
 
     # After the move the limbs are at (100, 200), (120, 150), (90, 40) and
     # (110, 40). Their average is (105, 107.5).
@@ -143,34 +153,51 @@ def test_27_numbers_worked_out_by_hand():
     current = [-0.2, 0.5, 0.2, 0.5, -0.1, -0.6, 0.1, -0.6]  # from (100, 100)
     target = [0, 1]
     limb = [1, 0, 0, 0]
+    strength = [0.75]
     finish_from_hips = [0.5, 1.9]  # (150, 290) from (100, 100)
     finish_from_target = [0.5, 0.9]  # (150, 290) from (100, 200)
     assert features == pytest.approx(
-        after + current + target + limb + finish_from_hips + finish_from_target + [0]
+        after
+        + current
+        + target
+        + limb
+        + strength
+        + finish_from_hips
+        + finish_from_target
+        + [0]
     )
-    assert len(features) == WASTE_FEATURE_COUNT
+    assert len(features) == WASTE_FEATURE_COUNT == 28
 
-    to_finish = waste_features(state, Move("left_hand", 5), wall, (100, 100))
+    to_finish = waste_features(state, Move("left_hand", 5), wall, (100, 100), own_body)
     assert to_finish[-5:] == pytest.approx([0.5, 1.9, 0, 0, 1])
 
 
 def test_examples_are_all_working_moves_of_the_picked_positions():
-    features, wastes = waste_examples(1, 5, BODY, CONFIG)
-    wall = make_random_wall(1)
-    needed_moves = reachable_moves(BODY, wall, CONFIG)
-    needed = energy_needed(needed_moves, wall)
-
-    # Pick the same positions again, and ask the rules themselves about each move.
-    can_finish = [s for s in needed_moves if s in needed and not is_finished(s, wall)]
+    seed = 5  # a wall that both of its practice climbers can finish
+    features, wastes = waste_examples(seed, 5, BODY, CONFIG)
+    wall = make_random_wall(seed)
+    rng = random.Random(seed)
     expected = []
-    for state in random.Random(1).sample(can_finish, 5):
-        position, _ = find_position(state, BODY, wall, CONFIG)
-        for move in legal_moves(state, wall):
-            if try_move(state, move, BODY, wall, CONFIG).state is not None:
-                expected.append(move_features(state, move, wall, position.hip_center))
-    assert [numbers[:22] for numbers in features] == expected
+    climbers = practice_climbers(seed, BODY)  # the same two as in the practice data
+    for climber in climbers:
+        needed_moves = reachable_moves(climber, wall, CONFIG)
+        needed = energy_needed(needed_moves, wall)
+        own_body = describe_body(climber, climber.height)
+
+        # Pick the same positions again, and ask the rules themselves about each move.
+        can_finish = [
+            s for s in needed_moves if s in needed and not is_finished(s, wall)
+        ]
+        for state in rng.sample(can_finish, 5):
+            position, _ = find_position(state, climber, wall, CONFIG)
+            about = (wall, position.hip_center, own_body)
+            for move in legal_moves(state, wall):
+                if try_move(state, move, climber, wall, CONFIG).state is not None:
+                    expected.append(move_features(state, move, *about))
+    assert [numbers[:23] for numbers in features] == expected
+    assert len({numbers[22] for numbers in features}) == 2  # both strengths
     assert len(wastes) == len(features)
-    assert wastes.count(0) >= 5  # every position has a best move
+    assert wastes.count(0) >= 2 * 5  # every position has a best move
 
 
 def test_walls_without_a_finish_are_skipped():
@@ -178,8 +205,11 @@ def test_walls_without_a_finish_are_skipped():
     seed = next(
         seed
         for seed in SEEDS
-        if is_usable(make_random_wall(seed), BODY, CONFIG)
-        and cheapest_finish(BODY, make_random_wall(seed), CONFIG) is None
+        if all(
+            is_usable(make_random_wall(seed), climber, CONFIG)
+            and cheapest_finish(climber, make_random_wall(seed), CONFIG) is None
+            for climber in practice_climbers(seed, BODY)
+        )
     )
     assert waste_examples(seed, 60, BODY, CONFIG) == ([], [])
 
@@ -219,7 +249,7 @@ def test_saved_waste_network_gives_the_same_answers(tmp_path):
 
     features = torch.rand(6, WASTE_FEATURE_COUNT)
     assert torch.equal(loaded(features), network(features))
-    with pytest.raises(RuntimeError):  # 27 inputs do not fit in the first network
+    with pytest.raises(RuntimeError):  # 28 inputs do not fit in the first network
         load_network(path, {"height": 160}, asdict(CONFIG), MoveNetwork)
 
 

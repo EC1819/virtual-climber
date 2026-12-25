@@ -20,7 +20,7 @@ import argparse
 import json
 import sys
 from collections import Counter
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 
 import torch
@@ -33,6 +33,7 @@ from chosen_climber import (
     load_climbers,
     load_climbing_settings,
 )
+from features import describe_body
 from final_comparison import describe_attempt, fingerprint, save
 from network import OutOfDateError, check_up_to_date
 from network_climber import NO_NEW_MOVES, climb
@@ -92,15 +93,17 @@ def solve_heights(path, measurements, config):
 
 def load_choosers(measurements, settings):
     """The chosen climber with and without rescaled distances, for each height."""
-    # Both use the same networks. They only differ in the scale of distances.
-    not_rescaled = load_climbers(measurements, settings).chosen
-    return {
-        height: {
-            NOT_RESCALED: not_rescaled,
-            RESCALED: load_climbers(measurements, settings, height).chosen,
+    choosers = {}
+    for height in HEIGHTS:
+        body = build_body(scale_measurements(measurements, height))
+        rescaled = describe_body(body, measurements["height"])
+        # Both use the same networks. They only differ in the scale of distances.
+        not_rescaled = replace(rescaled, scale=1.0)
+        choosers[height] = {
+            NOT_RESCALED: load_climbers(measurements, settings, not_rescaled).chosen,
+            RESCALED: load_climbers(measurements, settings, rescaled).chosen,
         }
-        for height in HEIGHTS
-    }
+    return choosers
 
 
 def climb_walls(solved, choosers, measurements, config):

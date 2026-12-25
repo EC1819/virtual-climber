@@ -23,7 +23,7 @@ from network_climber import (
 from practice_data import make_data
 from random_wall import make_random_wall
 from rules import LIMBS, Move, legal_moves, start_state
-from test_rules import BODY, CONFIG, START, WALL
+from test_rules import BODY, CONFIG, OWN_BODY, START, WALL
 from train_network import Examples, train
 
 SEEDS = range(12)  # not in any of the three groups
@@ -58,12 +58,12 @@ class FakeNetwork:
 
 
 def old_rule(network):
-    return network_chooser(network, 0.9)
+    return network_chooser(network, 0.9, OWN_BODY)
 
 
 def new_rule(network):
     torch.manual_seed(0)
-    return lowest_waste_chooser(network, WasteNetwork(), 0.9)
+    return lowest_waste_chooser(network, WasteNetwork(), 0.9, OWN_BODY)
 
 
 @pytest.mark.parametrize("make_chooser", [old_rule, new_rule])
@@ -134,7 +134,7 @@ def test_never_returns_to_the_same_holds():
 
 
 def test_climb_matches_run_attempt(network):
-    choosers = [network_chooser(network, 0.9), choose_highest]
+    choosers = [network_chooser(network, 0.9, OWN_BODY), choose_highest]
     for seed in SEEDS:
         wall = make_random_wall(seed)
         for choose in [*choosers, random_chooser(random.Random(seed))]:
@@ -151,7 +151,7 @@ def test_confidence_level_decides_which_moves_count():
     situation = Situation(WALL, START, (100, 110), [low, high, highest])
 
     def chosen(*chances):
-        return network_chooser(FakeNetwork(chances), 0.9)(situation)
+        return network_chooser(FakeNetwork(chances), 0.9, OWN_BODY)(situation)
 
     assert chosen(0.99, 0.95, 0.5) == high  # the highest one above the level
     assert chosen(0.99, 0.6, 0.5) == low
@@ -165,11 +165,12 @@ def test_new_rule_plays_the_confident_move_with_the_lowest_waste():
 
     def chosen(chances, wastes):
         def fake_waste_network(features):
-            # It is only asked about the confident moves, with 27 numbers each.
-            assert features.shape == (len(wastes), 27)
+            # It is only asked about the confident moves, with 28 numbers each.
+            assert features.shape == (len(wastes), 28)
             return torch.tensor(wastes) / WASTE_SCALE
 
-        choose = lowest_waste_chooser(FakeNetwork(chances), fake_waste_network, 0.9)
+        network = FakeNetwork(chances)
+        choose = lowest_waste_chooser(network, fake_waste_network, 0.9, OWN_BODY)
         return choose(situation)
 
     assert chosen((0.99, 0.95, 0.92), (4.0, 1.0, 2.0)) == moves[1]

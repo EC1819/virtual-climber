@@ -14,6 +14,7 @@ import torch
 
 from attempt import FINISHED
 from body import build_body, load_climber_measurements
+from features import describe_body
 from network import OutOfDateError, check_up_to_date, load_network
 from network_climber import (
     NO_NEW_MOVES,
@@ -95,11 +96,12 @@ def main():
     except OutOfDateError as error:
         sys.exit(str(error))
 
+    own_body = describe_body(body, measurements["height"])
     print(f"\n{len(walls)} climbable validation walls, one attempt each")
     print(f"\n{HEADER}")
     counts_by_level = {}
     for level in CONFIDENCE_LEVELS:
-        choose = network_chooser(network, level)
+        choose = network_chooser(network, level, own_body)
         counts = count_endings(
             climb(wall, body, config, choose) for wall in walls.values()
         )

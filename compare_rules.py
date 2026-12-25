@@ -21,6 +21,7 @@ import torch
 from attempt import FINISHED
 from body import build_body, load_climber_measurements
 from compare_climbers import CLIMBING_CONFIG, climbable_walls, count_endings
+from features import describe_body
 from network import OutOfDateError, WasteNetwork, load_network
 from network_climber import climb, lowest_waste_chooser, network_chooser
 from rules import load_config
@@ -123,10 +124,13 @@ def main():
     def climb_all(choose):
         return [climb(wall, body, config, choose) for wall in walls]
 
+    own_body = describe_body(body, measurements["height"])
     print(f"\n{len(walls)} climbable validation walls, one attempt each")
-    old_attempts = climb_all(network_chooser(network, old_level))
+    old_attempts = climb_all(network_chooser(network, old_level, own_body))
     new_attempts = {
-        (level, seed): climb_all(lowest_waste_chooser(network, waste_network, level))
+        (level, seed): climb_all(
+            lowest_waste_chooser(network, waste_network, level, own_body)
+        )
         for level in CONFIDENCE_LEVELS
         for seed, waste_network in waste_networks.items()
     }

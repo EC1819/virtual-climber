@@ -157,7 +157,7 @@ This finds the best possible climb on every validation and test wall, which take
 .venv\Scripts\python practice_data.py
 ```
 
-This tries 1,000 random moves on every training and validation wall, and saves them in `data/training.npz` and `data/validation.npz`. Each move is described by 22 numbers and labeled 1 if it worked, or 0 if the climber would fall. It takes about a minute. The test walls are not used.
+On every training and validation wall, two climbers try 1,000 random moves each. Both have your lengths, but each has its own random weight (40 to 100 kg) and hand strength (10 to 50 kg). A climber who can't hold the start is skipped. The moves are saved in `data/training.npz` and `data/validation.npz`. Each move is described by 23 numbers and labeled 1 if it worked, or 0 if the climber would fall. One of those numbers is about the climber: its hand strength divided by its weight. It takes about a minute. The test walls are not used.
 
 ## The network
 
@@ -166,6 +166,8 @@ This tries 1,000 random moves on every training and validation wall, and saves t
 ```
 
 This trains a small PyTorch network on the practice data in about two minutes. It saves the network and a chart of the loss in `models/`. That folder is not in Git, because the network learns from the measurements in `climber.json`.
+
+If you change your weight or hand strength later, the networks don't have to practice again. Only run `solve_walls.py` again, because which walls can be climbed does depend on them. If you change a length, everything has to be made again.
 
 Accuracy on the validation walls, which the network never trained on:
 
@@ -206,7 +208,7 @@ The last row is not a fair climber. It shows how far the height rule gets when i
 
 The most common failure above is running out of energy. So a second network predicts how much energy a move wastes: how much more the climb costs with this move than with the best move from the same position. The best move wastes 0. The solver works out the right answers, and anything above 30, or a move after which the finish can't be reached, counts as 30.
 
-- `waste_data.py` makes the examples from the training and validation walls in about four minutes, and saves them in `data/`.
+- `waste_data.py` makes the examples from the training and validation walls, with the same two climbers per wall as the practice data. It takes a few minutes, and saves them in `data/`.
 - `train_waste_network.py` trains the network three times, with seeds 0, 1 and 2, and saves all three in `models/`.
 - `compare_rules.py` compares two rules. The old rule plays the highest move the first network is sure about. The new rule plays the one with the lowest predicted waste. It saves the decision in `climbing.json`. Run it again after `compare_climbers.py`, which rewrites that file.
 

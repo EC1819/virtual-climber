@@ -50,7 +50,7 @@ from pose import build_pose
 from rules import PositionCache
 from test_attempt import CLIMB_TO_FINISH
 from test_replay_network import SETTINGS
-from test_rules import BODY, CONFIG, WALL
+from test_rules import BODY, CONFIG, OWN_BODY, WALL
 
 MANY_HOLDS = range(100)
 
@@ -75,7 +75,7 @@ def make_player():
 
 def make_network_replay():
     torch.manual_seed(0)
-    climbers = build_climbers(MoveNetwork(), WasteNetwork(), SETTINGS)
+    climbers = build_climbers(MoveNetwork(), WasteNetwork(), SETTINGS, OWN_BODY)
     return replay_network.make_replay(0, BODY, CONFIG, climbers)
 
 

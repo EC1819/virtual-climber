@@ -66,6 +66,17 @@ def scale_measurements(measurements, new_height):
     }
 
 
+def lengths_only(measurements):
+    """The measurements without weight and hand strength.
+
+    The networks practice with my lengths, but with many weights and strengths. So
+    only another length means that they have to practice again.
+    """
+    return {
+        name: value for name, value in measurements.items() if name not in NOT_LENGTHS
+    }
+
+
 def measured_or_estimate(measurements, name, estimate):
     """Use the measured value, or the estimate if it is missing or null."""
     value = measurements.get(name)

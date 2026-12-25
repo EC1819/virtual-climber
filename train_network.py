@@ -9,7 +9,7 @@ import numpy as np
 import torch
 from torch import nn
 
-from body import build_body, load_climber_measurements
+from body import build_body, lengths_only, load_climber_measurements
 from chart import save_loss_chart
 from game import limb_label
 from network import (
@@ -39,7 +39,7 @@ MISTAKES_TO_SHOW = 5
 
 @dataclass(frozen=True)
 class Examples:
-    features: torch.Tensor  # one row of 22 numbers per move
+    features: torch.Tensor  # one row of 23 numbers per move
     labels: torch.Tensor  # 1.0 if the move worked, 0.0 if not
 
 
@@ -60,7 +60,8 @@ def load_examples(name, measurements, config):
             json.loads(str(data["measurements"])),
             json.loads(str(data["config"])),
         )
-        check_up_to_date(f"The {name} data", saved, (measurements, config))
+        current = (lengths_only(measurements), config)
+        check_up_to_date(f"The {name} data", saved, current)
         return Examples(
             torch.from_numpy(data["features"]),
             torch.from_numpy(data["labels"]).float(),
@@ -148,10 +149,10 @@ def print_accuracy_by_group(right, practiced):
         print(f"{name:20}{accuracy:7.1%} of {int(members.sum()):,} moves")
 
 
-def describe_mistake(seed, example, chance, body, config):
+def describe_mistake(seed, example, chance, config):
     """One wrong prediction in words."""
     wall = make_random_wall(seed)
-    state, move = example.state, example.move
+    climber, state, move = example.climber, example.state, example.move
     old_hold = getattr(state, move.limb)
     others = ", ".join(
         f"{limb_label(limb)} on {getattr(state, limb)}"
@@ -163,16 +164,18 @@ def describe_mistake(seed, example, chance, body, config):
     else:
         said = f"{1 - chance:.2%} sure that it falls"
 
-    result = try_move(state, move, body, wall, config)
+    result = try_move(state, move, climber, wall, config)
     really = f"fell ({result.fall_reason})" if result.fall_reason else "worked"
     return (
-        f"Wall {seed}: {limb_label(move.limb)} from hold {old_hold} "
+        f"Wall {seed}, a climber of {climber.weight:.0f} kg who can hold "
+        f"{climber.hand_strength:.0f} kg with one hand: "
+        f"{limb_label(move.limb)} from hold {old_hold} "
         f"{wall.holds[old_hold]} to hold {move.hold} {wall.holds[move.hold]}, "
         f"with {others}. The network was {said}. It really {really}."
     )
 
 
-def print_confident_mistakes(chances, right, practiced, body, config):
+def print_confident_mistakes(chances, right, practiced, config):
     """The wrong predictions the network was surest about, each move once."""
     print("\nMistakes the network was most sure about")
     confidence = (chances - 0.5).abs()
@@ -182,17 +185,17 @@ def print_confident_mistakes(chances, right, practiced, body, config):
         if right[index] or len(shown) == MISTAKES_TO_SHOW:
             break
         seed, example = practiced[index]
-        key = (seed, example.state, example.move)
+        key = (seed, example.climber, example.state, example.move)
         if key in shown:
             continue  # the same move can be in the data more than once
         shown.add(key)
-        text = describe_mistake(seed, example, chances[index].item(), body, config)
+        text = describe_mistake(seed, example, chances[index].item(), config)
         print(f"{len(shown)}. {text}")
 
 
 def report(network, validation, body, config):
-    # The data holds only the 22 numbers. Making the moves again, in the same
-    # order, tells us which wall, holds and limb each row was about.
+    # The data holds only the 23 numbers. Making the moves again, in the same
+    # order, tells us which wall, climber, holds and limb each row was about.
     practiced = [
         (seed, example)
         for seed in VALIDATION_SEEDS
@@ -206,7 +209,7 @@ def report(network, validation, body, config):
     print_confusion_matrix(says_works, worked)
     print_when_sure(chances, worked)
     print_accuracy_by_group(right, practiced)
-    print_confident_mistakes(chances, right, practiced, body, config)
+    print_confident_mistakes(chances, right, practiced, config)
 
 
 def main():

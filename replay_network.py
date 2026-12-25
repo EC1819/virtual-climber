@@ -25,7 +25,7 @@ from drawing import (
     open_window,
     panel_x,
 )
-from features import move_features, waste_features
+from features import describe_body, move_features, waste_features
 from final_comparison import PROJECT_FOLDER, RESULT_FILE, describe_attempt
 from network import OutOfDateError, chance_works, predict_waste
 from network_climber import NO_NEW_MOVES, climb
@@ -71,7 +71,7 @@ def predict_moves(playback, climbers):
     for state, move, hip_center in zip(
         playback.states, playback.attempt.moves, playback.hip_centers
     ):
-        about = (state, move, playback.run.wall, hip_center)
+        about = (state, move, playback.run.wall, hip_center, climbers.own_body)
         chance = chance_works(climbers.network, torch.tensor([move_features(*about)]))
         waste = None
         if climbers.use_waste_network:
@@ -188,7 +188,8 @@ def load_replay(seed):
         measurements = load_climber_measurements(PROJECT_FOLDER)
         body = build_body(measurements)
         config = load_config(PROJECT_FOLDER / "config.json")
-        climbers = load_climbers(measurements, asdict(config))
+        own_body = describe_body(body, measurements["height"])
+        climbers = load_climbers(measurements, asdict(config), own_body)
         if not is_usable(make_random_wall(seed), body, config):
             sys.exit(f"The climber cannot hold the start of wall {seed}. Try another.")
 

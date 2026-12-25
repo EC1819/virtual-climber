@@ -29,6 +29,7 @@ from chosen_climber import (
     load_climbing_settings,
 )
 from evolution import evolve, load_evolution_config
+from features import describe_body
 from network import OutOfDateError, check_up_to_date
 from network_climber import (
     NO_NEW_MOVES,
@@ -238,7 +239,8 @@ def run(trial):
     settings = asdict(config)
 
     solved = load_solved_walls(measurements, settings)
-    climbers = load_climbers(measurements, settings)
+    own_body = describe_body(body, measurements["height"])
+    climbers = load_climbers(measurements, settings, own_body)
     group = "validation" if trial else "test"
     walls = [answer for answer in solved[group] if answer["climbable"]]
     if trial:

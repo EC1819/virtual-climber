@@ -26,7 +26,7 @@ from network import MoveNetwork, WasteNetwork
 from network_climber import NO_NEW_MOVES
 from random_wall import TEST_SEEDS, VALIDATION_SEEDS, make_random_wall
 from rules import BALANCE, ENERGY, REACH, STRENGTH, Move, load_config
-from test_rules import BODY, CONFIG
+from test_rules import BODY, CONFIG, OWN_BODY
 
 SEEDS = [0, 1, 2, 3]  # not in any of the three groups
 CLIMBING = {
@@ -138,7 +138,7 @@ def test_all_climbers_get_the_same_walls(monkeypatch):
 
     monkeypatch.setattr(final_comparison, "climb", watched_climb)
     torch.manual_seed(0)
-    climbers = build_climbers(MoveNetwork(), WasteNetwork(), CLIMBING)
+    climbers = build_climbers(MoveNetwork(), WasteNetwork(), CLIMBING, OWN_BODY)
     results = run_climbers(SEEDS, climbers, SMALL_EVOLUTION, BODY, CONFIG)
 
     walls = [make_random_wall(seed) for seed in SEEDS]
@@ -163,9 +163,9 @@ def test_all_climbers_get_the_same_walls(monkeypatch):
 
 def test_the_decision_picks_the_chosen_climber():
     network, waste_network = MoveNetwork(), WasteNetwork()
-    kept = build_climbers(network, waste_network, CLIMBING)
+    kept = build_climbers(network, waste_network, CLIMBING, OWN_BODY)
     dropped = build_climbers(
-        network, waste_network, {**CLIMBING, "use_waste_network": False}
+        network, waste_network, {**CLIMBING, "use_waste_network": False}, OWN_BODY
     )
     assert kept.chosen is kept.energy_rule
     assert dropped.chosen is dropped.height_rule

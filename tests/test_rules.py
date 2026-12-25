@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from body import build_body
+from features import OwnBody
 from rules import (
     BALANCE,
     ENERGY,
@@ -27,6 +28,8 @@ from rules import (
 from wall import Wall, load_wall
 
 BODY = build_body({"height": 160.7, "hand_strength": math.inf})
+# What the networks are told about BODY. They can't work with an endless number.
+OWN_BODY = OwnBody(strength_ratio=0.5, scale=1.0)
 CONFIG = Config(
     starting_energy=100,
     move_cost=5,
