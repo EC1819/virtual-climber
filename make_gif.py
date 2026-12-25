@@ -1,6 +1,8 @@
 """Save a climb of the chosen network climber as a GIF, without a window.
 
 python make_gif.py --seed 20000
+
+With --weight and --strength, both in kg, another climber makes the climb.
 """
 
 import argparse
@@ -9,6 +11,7 @@ from pathlib import Path
 import pygame
 from PIL import Image
 
+from body_options import read_options
 from drawing import window_size
 from final_comparison import PROJECT_FOLDER
 from pictures import WallPicture
@@ -82,17 +85,17 @@ def save_gif(replay, path):
     )
 
 
-def main():
+def main(arguments=None):
     parser = argparse.ArgumentParser(description="Save a network climb as a GIF.")
     parser.add_argument("--seed", type=int, required=True, help="for example 20000")
     parser.add_argument(
         "--output", type=Path, default=PROJECT_FOLDER / "docs" / "climb.gif"
     )
-    arguments = parser.parse_args()
+    options, measurements = read_options(parser, arguments)
 
-    save_gif(load_replay(arguments.seed), arguments.output)
-    megabytes = arguments.output.stat().st_size / 1_000_000
-    print(f"Saved {arguments.output} ({megabytes:.1f} MB)")
+    save_gif(load_replay(options.seed, measurements), options.output)
+    megabytes = options.output.stat().st_size / 1_000_000
+    print(f"Saved {options.output} ({megabytes:.1f} MB)")
     if megabytes > MAX_MEGABYTES:
         print(f"Warning: that is more than {MAX_MEGABYTES} MB.")
 

@@ -93,26 +93,14 @@ def test_a_different_climb_than_the_saved_one_is_an_error(climbers):
         check_same_as_saved(0, replay.attempt, result_with(changed))
 
 
-def test_test_walls_are_refused_until_the_result_is_saved(tmp_path, monkeypatch):
+def test_only_the_walls_of_the_final_test_have_a_saved_climb(tmp_path, monkeypatch):
     path = tmp_path / "final.json"
+    path.write_text('{"climbers": []}', encoding="utf-8")
     monkeypatch.setattr(replay_network, "RESULT_FILE", path)
 
-    assert load_test_result(20000) is None  # a validation wall is always fine
-    with pytest.raises(ReplayError, match="test wall"):
-        load_test_result(40000)
-    path.write_text('{"climbers": []}', encoding="utf-8")
     assert load_test_result(40000) == {"climbers": []}
-
-
-def test_height_test_walls_are_refused_until_that_test_was_run(tmp_path, monkeypatch):
-    path = tmp_path / "height_test.json"
-    monkeypatch.setattr(replay_network, "HEIGHT_TEST", path)
-
-    for seed in (50000, 50129):
-        with pytest.raises(ReplayError, match="--test"):
-            load_test_result(seed)
-    path.write_text("{}", encoding="utf-8")
-    assert load_test_result(50000) is None  # not a wall of the final test
+    for seed in (20000, 50000, 60000):
+        assert load_test_result(seed) is None
 
 
 def test_predictions_are_about_the_moves_that_were_played(climbers):

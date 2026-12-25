@@ -13,6 +13,7 @@ from drawing import run
 from game import Game
 from random_wall import is_usable, make_random_wall
 from rules import load_config
+from secret_walls import SecretWallError, check_not_secret
 from wall import load_wall
 
 PROJECT_FOLDER = Path(__file__).parent
@@ -29,6 +30,10 @@ def main(arguments=None):
     if seed is None:
         wall = load_wall(PROJECT_FOLDER / "walls" / "wall_1.json")
     else:
+        try:
+            check_not_secret(seed)
+        except SecretWallError as error:
+            sys.exit(str(error))
         wall = make_random_wall(seed)
 
     part = body.hand_strength / body.weight

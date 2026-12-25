@@ -39,12 +39,13 @@ from network_climber import (
     random_chooser,
 )
 from random_wall import TEST_SEEDS, make_random_wall
+from secret_walls import FINAL_TEST
 from rules import BALANCE, ENERGY, REACH, STRENGTH, load_config
 from solve_walls import WORKERS
 
 PROJECT_FOLDER = Path(__file__).parent
 SOLVED_WALLS = PROJECT_FOLDER / "results" / "random_walls.json"
-RESULT_FILE = PROJECT_FOLDER / "results" / "final_comparison.json"
+RESULT_FILE = FINAL_TEST
 TRIAL_FILE = PROJECT_FOLDER / "results" / "final_comparison_trial.json"
 TRIAL_WALLS = 5
 EVOLUTION_SEED = 0

@@ -3,13 +3,15 @@
 import pytest
 from PIL import Image
 
-import replay_network
+import body_options
+import make_gif
 from drawing import window_size
 from make_gif import END_TIME, climb_seconds, save_gif
 from playback import frame_at
 from replay_network import load_replay, make_replay
 from test_replay_network import climbers, peeking_climbers  # noqa: F401 (a fixture)
 from test_rules import BODY, CONFIG
+from test_secret_walls import no_results  # noqa: F401 (a fixture)
 
 FAR_FUTURE = 1000
 
@@ -47,7 +49,29 @@ def test_the_climb_has_just_ended_after_climb_seconds(replay):
     assert frame_at(playback, end - 0.01) != last
 
 
-def test_a_test_wall_is_refused_until_the_final_test_was_run(tmp_path, monkeypatch):
-    monkeypatch.setattr(replay_network, "RESULT_FILE", tmp_path / "final.json")
+@pytest.mark.parametrize("seed", [40000, 60000])
+def test_a_test_wall_is_refused_until_its_test_was_run(seed, no_results):
     with pytest.raises(SystemExit, match="test wall"):
-        load_replay(40000)
+        load_replay(seed, {"height": 160})
+
+
+@pytest.mark.parametrize(
+    "arguments, weight, strength",
+    [([], 70, 35), (["--weight", "60", "--strength", "18"], 60, 18)],
+)
+def test_weight_and_strength(arguments, weight, strength, tmp_path, monkeypatch, capsys):
+    own = {"height": 160, "weight": 70, "hand_strength": 35}
+    made = []
+
+    def fake_save_gif(replay, path):
+        made.append(replay)
+        path.write_bytes(b"a small file")
+
+    monkeypatch.setattr(body_options, "load_climber_measurements", lambda folder: own)
+    monkeypatch.setattr(make_gif, "load_replay", lambda *about: about)
+    monkeypatch.setattr(make_gif, "save_gif", fake_save_gif)
+    path = tmp_path / "fall.gif"
+    make_gif.main(["--seed", "3", "--output", str(path), *arguments])
+
+    assert made == [(3, {"height": 160, "weight": weight, "hand_strength": strength})]
+    assert str(path) in capsys.readouterr().out

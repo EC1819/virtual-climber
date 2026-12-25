@@ -8,6 +8,7 @@ import body_options
 import main
 from body import load_climber_measurements
 from test_rules import CONFIG
+from test_secret_walls import no_results  # noqa: F401 (a fixture)
 
 OWN = {"height": 160, "weight": 60, "hand_strength": 30}
 
@@ -58,6 +59,12 @@ def test_the_game_knows_its_effort(games):
 def test_too_weak_for_the_start(games, arguments):
     with pytest.raises(SystemExit, match="cannot hold the start"):
         main.main([*arguments, "--strength", "1"])
+    assert games == []
+
+
+def test_a_test_wall_is_refused_until_its_test_was_run(games, no_results):
+    with pytest.raises(SystemExit, match="test wall"):
+        main.main(["--seed", "60000"])
     assert games == []
 
 

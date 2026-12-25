@@ -15,7 +15,6 @@ import torch
 from attempt import Attempt
 from body import build_body, load_climber_measurements
 from chosen_climber import load_climbers
-from compare_heights import HEIGHT_TEST
 from climber_picture import draw_climber
 from drawing import (
     MARGIN,
@@ -31,13 +30,9 @@ from network import OutOfDateError, chance_works, predict_waste
 from network_climber import NO_NEW_MOVES, climb
 from pictures import WallPicture
 from playback import Player, ReplayError, make_player
-from random_wall import (
-    HEIGHT_TEST_SEEDS,
-    TEST_SEEDS,
-    is_usable,
-    make_random_wall,
-)
+from random_wall import TEST_SEEDS, is_usable, make_random_wall
 from rules import load_config
+from secret_walls import SecretWallError, check_not_secret
 
 HELP_LINES = ("Space: pause", "R: replay", "N: show / hide numbers")
 
@@ -83,21 +78,9 @@ def predict_moves(playback, climbers):
 
 
 def load_test_result(seed):
-    """The saved final test, or None if this wall is not one of its walls.
-
-    Test walls stay secret until their test was run, so nobody peeks by accident.
-    """
-    if seed in HEIGHT_TEST_SEEDS and not HEIGHT_TEST.exists():
-        raise ReplayError(
-            f"Wall {seed} is a test wall. Run compare_heights.py --test before "
-            "watching it."
-        )
+    """The saved final test, or None if this wall is not one of its walls."""
     if seed not in TEST_SEEDS:
         return None
-    if not RESULT_FILE.exists():
-        raise ReplayError(
-            f"Wall {seed} is a test wall. Run final_comparison.py before watching it."
-        )
     with open(RESULT_FILE, encoding="utf-8") as file:
         return json.load(file)
 
@@ -177,15 +160,15 @@ def show(replay):
         replay.player.advance(min(clock.tick(60) / 1000, 0.1))
 
 
-def load_replay(seed):
+def load_replay(seed, measurements):
     """Load everything, check it, and climb the wall of this seed.
 
     If something is missing or has changed, the script stops with a message.
     """
     torch.set_num_threads(1)
     try:
+        check_not_secret(seed)
         result = load_test_result(seed)
-        measurements = load_climber_measurements(PROJECT_FOLDER)
         body = build_body(measurements)
         config = load_config(PROJECT_FOLDER / "config.json")
         own_body = describe_body(body, measurements["height"])
@@ -199,7 +182,7 @@ def load_replay(seed):
         return replay
     except FileNotFoundError as error:
         sys.exit(f"{error.filename} is missing. The README says how to make it.")
-    except (OutOfDateError, ReplayError) as error:
+    except (OutOfDateError, ReplayError, SecretWallError) as error:
         sys.exit(str(error))
 
 
@@ -208,7 +191,7 @@ def main():
     parser.add_argument("--seed", type=int, required=True, help="for example 20000")
     seed = parser.parse_args().seed
 
-    replay = load_replay(seed)
+    replay = load_replay(seed, load_climber_measurements(PROJECT_FOLDER))
     try:
         show(replay)
     finally:

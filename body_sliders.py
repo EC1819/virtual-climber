@@ -12,6 +12,7 @@ from pose import build_pose
 from practice_data import HAND_STRENGTHS, WEIGHTS
 from random_wall import (
     HEIGHT_TEST_SEEDS,
+    STRENGTH_TEST_SEEDS,
     TEST_SEEDS,
     is_usable,
     make_random_wall,
@@ -102,7 +103,9 @@ def feet_and_inches(height):
 
 
 def check_wall_allowed(seed):
-    if seed in TEST_SEEDS or seed in HEIGHT_TEST_SEEDS:
+    if any(
+        seed in seeds for seeds in (TEST_SEEDS, HEIGHT_TEST_SEEDS, STRENGTH_TEST_SEEDS)
+    ):
         raise RefusedWallError(
             f"Wall {seed} is a test wall. This window doesn't use those."
         )
