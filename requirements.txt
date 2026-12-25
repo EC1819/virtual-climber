@@ -3,3 +3,4 @@ pygame-ce
 matplotlib
 pytest
 torch
+pillow

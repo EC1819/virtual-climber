@@ -1,6 +1,6 @@
 """Draw the text panel, and the window for climbing by hand.
 
-Only this file, pictures.py, replay.py and replay_network.py use pygame.
+Only this file, pictures.py, replay.py, replay_network.py and make_gif.py use pygame.
 """
 
 from functools import lru_cache

@@ -174,11 +174,11 @@ def show(replay):
         replay.player.advance(min(clock.tick(60) / 1000, 0.1))
 
 
-def main():
-    parser = argparse.ArgumentParser(description="Watch the network climb a wall.")
-    parser.add_argument("--seed", type=int, required=True, help="for example 20000")
-    seed = parser.parse_args().seed
+def load_replay(seed):
+    """Load everything, check it, and climb the wall of this seed.
 
+    If something is missing or has changed, the script stops with a message.
+    """
     torch.set_num_threads(1)
     try:
         result = load_test_result(seed)
@@ -192,11 +192,21 @@ def main():
         replay = make_replay(seed, body, config, climbers)
         if result is not None:
             check_same_as_saved(seed, replay.attempt, result)
-        show(replay)
+        return replay
     except FileNotFoundError as error:
         sys.exit(f"{error.filename} is missing. The README says how to make it.")
     except (OutOfDateError, ReplayError) as error:
         sys.exit(str(error))
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Watch the network climb a wall.")
+    parser.add_argument("--seed", type=int, required=True, help="for example 20000")
+    seed = parser.parse_args().seed
+
+    replay = load_replay(seed)
+    try:
+        show(replay)
     finally:
         pygame.quit()
 

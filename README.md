@@ -1,6 +1,10 @@
 # virtual-climber
 
-A 2D stick-figure climber tries a climbing wall, falls, and tries again. Over many generations, an evolutionary algorithm helps it climb better.
+![The network climber reaches the red finish hold](docs/climb.gif)
+
+The network climber gets one attempt on a random wall it did not practice on, and reaches the finish.
+
+A 2D climber tries a climbing wall, falls, and tries again. Over many generations, an evolutionary algorithm helps it climb better.
 
 **Status:** both versions are finished. In version one you can move the climber by hand, measure random climbers, evolve better ones, replay them, and compare them on four walls. Version two is a climber that gets one attempt on a wall it has never seen, using two small neural networks. It finished 175 of 215 new walls (81%). See [the final test](#the-final-test).
 
@@ -240,7 +244,13 @@ All settings were frozen first. Then every climber got the same 215 test walls t
 - **Energy left** is the average over the walls that climber finished, out of 100. **Best possible** is the most that any climber could have left on those same walls.
 - For evolution, the ending is that of its best attempt. It plays lists of 25 moves, so it can also run out of moves.
 
-What it shows:
+It does not always work. On 40 of the 215 test walls the chosen climber did not finish: it fell on 19 and ran out of energy on 21. This is what a fall looks like:
+
+![The network climber falls on its fourth move](docs/fall.gif)
+
+This is wall 20003, a validation wall and not one of the 215 test walls. The first network was almost sure that this move would work.
+
+What the test shows:
 
 - **The first network makes the difference.** Without it, both simple climbers fell on every wall. With it, the climber finished about 8 out of 10 walls it had never seen, in one attempt.
 - **The second network did not lead to more finishes.** On the validation walls it finished slightly more than the height rule, so it was kept. On the test walls it finished slightly fewer: 175 against 179. The height rule alone finished 13 walls, and the energy network alone finished 9. A difference that small can easily be luck, in either direction. The energy network stays the chosen climber, because changing the choice now would mean choosing with the test walls.
@@ -267,6 +277,15 @@ This shows the chosen climber on the random wall of that seed. The panel shows h
 - `N`: show or hide the hold numbers.
 - Some validation walls to try: 20000 (it finishes), 20003 (it falls) and 20018 (it runs out of energy). These endings are for my measurements.
 - Test walls (seeds 40000 to 40249) only work after the final test was run.
+
+To save a climb as a GIF, without opening a window:
+
+```
+.venv\Scripts\python make_gif.py --seed 20000
+.venv\Scripts\python make_gif.py --seed 20003 --output docs/fall.gif
+```
+
+These two commands made the GIFs in this README. Without `--output`, the script saves `docs/climb.gif` and replaces the old one. Test walls follow the same rule as above.
 
 ## Test it
 
