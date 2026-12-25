@@ -116,3 +116,4 @@ class Game:
             for limb, hold in holds_in_use(self.state).items()
         }
         self.pose = build_pose(self.body, position.hip_center, targets)
+        self.effort = position.effort

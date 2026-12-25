@@ -56,6 +56,14 @@ To climb a random wall instead of wall 1, give a seed. The same seed always make
 .venv\Scripts\python main.py --seed 20000
 ```
 
+The bar "Hands" shows how much of its strength each hand uses: green below 50%, yellow below 80%, and red from there. Above 100% the climber falls. The replays show the same bar. While a limb is off the wall, it shows the effort without that limb.
+
+To try another weight or hand strength for one run, give them in kilograms. This does not change `climber.json`:
+
+```
+.venv\Scripts\python main.py --weight 70 --strength 35
+```
+
 ## Random climbers
 
 ```

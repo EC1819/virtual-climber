@@ -1,5 +1,7 @@
 """The window is drawn without a screen, as in test_drawing.py."""
 
+from dataclasses import replace
+
 import pygame
 import pytest
 
@@ -14,6 +16,7 @@ from colors import (
     BOX_FINISHED_COLOR,
     BOX_NO_MOVES_COLOR,
     BOX_NO_START_COLOR,
+    EFFORT_HIGH_COLOR,
     SHIRT_COLOR,
 )
 from height_lab import BAR_HEIGHT, draw_lab, handle_event, make_bar
@@ -156,6 +159,23 @@ def test_every_box_has_the_color_of_its_ending(window, monkeypatch):
         assert window.surface.get_at((box.left + 4, box.centery))[:3] == colors[ending]
     chosen = window.bar.box(150)
     assert window.surface.get_at((chosen.centerx, chosen.top - 2))[:3] == BOX_CHOSEN_COLOR
+
+
+def test_the_effort_bar_is_only_there_during_a_climb(window, monkeypatch):
+    def red_pixels():
+        window.draw()
+        x = drawing.panel_x(window.surface)
+        panel = window.surface.subsurface((x, 0, drawing.PANEL_WIDTH, window.bar.top))
+        return count_pixels(panel, EFFORT_HIGH_COLOR)
+
+    player = window.lab.player
+    frame = replace(player.frame(), effort=0.9)  # the energy is 100, so green
+    monkeypatch.setattr(player, "frame", lambda: frame)
+    filled = round((drawing.PANEL_WIDTH - drawing.MARGIN) * 0.9)
+    assert red_pixels() == filled * drawing.BAR_THICKNESS
+
+    window.lab.drag_to(170)
+    assert red_pixels() == 0
 
 
 def test_the_climber_grows_while_dragging(window):

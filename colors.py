@@ -9,7 +9,10 @@ TEXT_COLOR = (235, 235, 235)
 ENERGY_HIGH_COLOR = (88, 166, 92)  # green
 ENERGY_MIDDLE_COLOR = (232, 190, 62)  # yellow
 ENERGY_LOW_COLOR = (208, 62, 58)  # red
-ENERGY_BACK_COLOR = (75, 80, 90)
+EFFORT_LOW_COLOR = ENERGY_HIGH_COLOR  # little effort is good, so it is green
+EFFORT_MIDDLE_COLOR = ENERGY_MIDDLE_COLOR
+EFFORT_HIGH_COLOR = ENERGY_LOW_COLOR
+BAR_BACK_COLOR = (75, 80, 90)  # the empty part of both bars
 
 # The slider, and the strip of boxes that shows how each height ended
 SLIDER_COLOR = (110, 116, 130)

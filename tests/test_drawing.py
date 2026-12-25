@@ -23,6 +23,10 @@ from climber_picture import (
     tangent_corners,
 )
 from colors import (
+    BAR_BACK_COLOR,
+    EFFORT_HIGH_COLOR,
+    EFFORT_LOW_COLOR,
+    EFFORT_MIDDLE_COLOR,
     ENERGY_HIGH_COLOR,
     ENERGY_LOW_COLOR,
     ENERGY_MIDDLE_COLOR,
@@ -401,3 +405,57 @@ def test_no_gap_to_fill_if_one_circle_is_inside_the_other():
 )
 def test_energy_color_changes_at_50_and_20(energy, color):
     assert drawing.energy_color(energy) == color
+
+
+@pytest.mark.parametrize(
+    "effort, color",
+    [
+        (0.49, EFFORT_LOW_COLOR),
+        (0.496, EFFORT_MIDDLE_COLOR),  # shown as 50%, so it gets the color of 50%
+        (0.50, EFFORT_MIDDLE_COLOR),
+        (0.79, EFFORT_MIDDLE_COLOR),
+        (0.80, EFFORT_HIGH_COLOR),
+    ],
+)
+def test_effort_bar_changes_color_at_50_and_80(effort, color):
+    surface = pygame.Surface(drawing.window_size(WALL))
+    # No energy, so only the lower bar has a color.
+    y = drawing.draw_bars(surface, 0, 100, effort, 0)
+    x = drawing.panel_x(surface)
+    width = drawing.PANEL_WIDTH - drawing.MARGIN
+    end = x + round(width * round(effort, 2))
+
+    assert surface.get_at((x, y))[:3] == color
+    assert surface.get_at((end - 1, y))[:3] == color
+    assert surface.get_at((end, y))[:3] == BAR_BACK_COLOR
+
+
+@pytest.mark.parametrize(
+    "module, make_subject",
+    [
+        (drawing, lambda: Game(BODY, WALL, CONFIG)),
+        (replay, make_player),
+        (replay_network, make_network_replay),
+    ],
+    ids=["main", "replay", "replay_network"],
+)
+def test_every_window_shows_the_effort_bar(module, make_subject, monkeypatch):
+    subject = make_subject()
+    wall = WALL if module is drawing else player_of(subject).run.wall
+    surface = drawing.open_window(wall)
+    wall_picture = WallPicture(wall)
+    if module is drawing:
+        subject.effort = 0.9
+        drawing.draw_game(surface, subject, wall_picture)
+    else:
+        player = player_of(subject)
+        frame = replace(player.frame(), effort=0.9)
+        monkeypatch.setattr(player, "frame", lambda: frame)
+        module.draw_replay(surface, subject, wall_picture)
+
+    # The energy is still 100, which is green. So everything red is the effort.
+    panel = surface.subsurface(
+        (drawing.panel_x(surface), 0, drawing.PANEL_WIDTH, surface.get_height())
+    )
+    filled = round((drawing.PANEL_WIDTH - drawing.MARGIN) * 0.9)
+    assert count_pixels(panel, EFFORT_HIGH_COLOR) == filled * drawing.BAR_THICKNESS

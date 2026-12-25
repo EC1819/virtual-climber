@@ -8,7 +8,7 @@ import pygame
 from climber_picture import draw_climber
 from drawing import (
     MARGIN,
-    draw_energy,
+    draw_bars,
     draw_help,
     draw_text,
     open_window,
@@ -42,7 +42,9 @@ def draw_replay(surface, player, wall_picture):
     y = draw_text(
         surface, f"Move {frame.move_number} of {len(attempt.moves)}", x, y, 26
     )
-    y = draw_energy(surface, frame.energy, run.config.starting_energy, y + 15)
+    y = draw_bars(
+        surface, frame.energy, run.config.starting_energy, frame.effort, y + 15
+    )
 
     y += 40
     paused = "Paused" if player.paused else ""

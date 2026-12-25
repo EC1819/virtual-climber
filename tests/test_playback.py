@@ -1,5 +1,6 @@
 import json
 import math
+from dataclasses import replace
 
 import pytest
 
@@ -20,13 +21,16 @@ from playback import (
     land_pose,
     load_run,
     make_playback,
+    make_player,
     swing_path,
 )
 from pose import build_pose
-from rules import REACH, Move, PositionCache
+from rules import BALANCE, REACH, STRENGTH, Move, PositionCache
 from run_evolution import save_results
 from test_attempt import CLIMB_TO_FINISH
 from test_rules import BODY, CONFIG, WALL
+from test_strength import BODY as CLIMBER
+from test_strength import HIGH_HANDS, LOW_HANDS, make_wall
 
 STEP = SLIDE_TIME + REST_TIME
 FAR_FUTURE = 1000
@@ -280,3 +284,109 @@ def test_first_finish_when_nobody_finished(saved_file):
     player.show_first_finish()
     assert player.generation == 1
     assert "No generation finished" in player.notice
+
+
+# The effort, worked out by hand. The climber of test_strength.py hangs 24 cm from
+# the wall, weighs 60 kg and can hold 30 kg with one hand. Every wall below keeps
+# the hips between the feet, so the force is only the pull: 24 / height difference.
+
+
+def play_one_move(wall, move, body=CLIMBER, **start):
+    """Play this move from a start with every limb on its own hold."""
+    limbs = {"left_foot": 0, "right_foot": 1, "left_hand": 2, "right_hand": 3}
+    top = {9: (100, 335)}  # never reached
+    wall = replace(
+        wall,
+        holds={**wall.holds, **top},
+        start={**limbs, **start},
+        finish={"left_hand": 9, "right_hand": 9},
+    )
+    attempt = run_attempt([move], body, wall, CONFIG)
+    return make_player(0, wall, body, CONFIG, attempt).playback
+
+
+def efforts(playback):
+    """The effort at five moments of a climb with one move."""
+    let_go = REST_TIME + SLIDE_TIME + HANG_TIME
+    times = {
+        "before": 0,
+        "during": REST_TIME + SLIDE_TIME / 2,
+        "arrived": REST_TIME + SLIDE_TIME + 0.01,
+        "dropping": let_go + 0.01,
+        "end": FAR_FUTURE,
+    }
+    return {name: frame_at(playback, time).effort for name, time in times.items()}
+
+
+def test_effort_before_during_and_after_a_move():
+    wall = make_wall({**HIGH_HANDS.holds, 4: (85, 220)})
+    shown = efforts(play_one_move(wall, Move("left_hand", 4)))
+
+    # The hands are 120 cm above the feet: 24 / 120 x 60 = 12 kg, 6 in each hand.
+    assert shown["before"] == pytest.approx(6 / 30)
+    # One hand holds all 12 kg.
+    assert shown["during"] == pytest.approx(12 / 30)
+    # The hands are now at 220 and 160, so 150 cm above the feet on average:
+    # 24 / 150 x 60 = 9.6 kg, 4.8 in each hand.
+    for moment in ("arrived", "dropping", "end"):  # nobody drops here
+        assert shown[moment] == pytest.approx(4.8 / 30)
+
+
+def test_effort_if_one_hand_is_too_weak_during_the_move():
+    playback = play_one_move(LOW_HANDS, Move("left_hand", 4))
+    assert playback.attempt.ending == STRENGTH
+
+    # 24 / 40 x 60 = 36 kg. That is 18 for each hand, but too much for one.
+    assert efforts(playback) == {
+        "before": pytest.approx(18 / 30),
+        "during": 1,
+        "arrived": 1,
+        "dropping": 0,
+        "end": 0,
+    }
+
+
+def test_effort_if_only_the_new_position_is_too_heavy():
+    # These hands can only hold 10 kg each. The left foot goes up to 110 cm.
+    wall = make_wall(
+        {0: (90, 60), 1: (110, 40), 2: (85, 140), 3: (115, 140), 4: (55, 110)}
+    )
+    weak = replace(CLIMBER, hand_strength=10)
+    playback = play_one_move(wall, Move("left_foot", 4), body=weak)
+    assert playback.attempt.ending == STRENGTH
+
+    # Before: the feet are at 50 cm on average, so 24 / 90 x 60 = 16 kg, 8 each.
+    # During: only the lower foot is left, so 24 / 100 x 60 = 14.4 kg, 7.2 each.
+    # After: the feet are at 75 cm, so 24 / 65 x 60 = 22 kg, and 11 is too much.
+    assert efforts(playback) == {
+        "before": pytest.approx(0.8),
+        "during": pytest.approx(0.72),
+        "arrived": 1,
+        "dropping": 0,
+        "end": 0,
+    }
+
+
+def test_effort_in_a_fall_for_another_reason():
+    playback = play_one_move(HIGH_HANDS, Move("left_hand", 9))
+    assert playback.attempt.ending == REACH
+
+    # One hand holds the 12 kg until the climber lets go.
+    assert efforts(playback) == {
+        "before": pytest.approx(0.2),
+        "during": pytest.approx(0.4),
+        "arrived": pytest.approx(0.4),
+        "dropping": 0,
+        "end": 0,
+    }
+
+
+def test_effort_stays_the_same_if_there_is_no_position_without_the_limb():
+    # Only one hand is on the wall, and that is the one that moves.
+    move = Move("right_hand", 2)
+    playback = play_one_move(HIGH_HANDS, move, left_hand=None)
+    assert playback.attempt.ending == BALANCE
+
+    shown = efforts(playback)
+    assert shown["before"] == shown["during"] == shown["arrived"] == pytest.approx(0.4)
+    assert shown["dropping"] == 0

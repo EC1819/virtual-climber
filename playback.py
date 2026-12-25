@@ -14,6 +14,7 @@ from pose import Pose, build_pose, limb_roots
 from rules import (
     FEET,
     HANDS,
+    STRENGTH,
     Config,
     Move,
     PositionCache,
@@ -75,6 +76,7 @@ class Frame:
     moving_limb: str | None
     move_number: int  # 0 before the first move
     energy: float
+    effort: float  # the part of its strength that each hand uses
     message: str
 
 
@@ -275,6 +277,29 @@ def land_pose(body, held, part):
     return build_pose(body, (x, y), targets)
 
 
+def effort_in(playback, index):
+    """The effort of the hands in a position, with every limb on its hold."""
+    position, _ = playback.run.cache.find_position(playback.states[index])
+    return position.effort
+
+
+def effort_during(playback, index):
+    """The effort of the hands while the limb of this move is off the wall.
+
+    The rules ask the same question before every move.
+    """
+    limb = playback.attempt.moves[index].limb
+    lifted = replace(playback.states[index], **{limb: None})
+    position, reason = playback.run.cache.find_position(lifted)
+    if position is not None:
+        return position.effort
+    if reason == STRENGTH:
+        return 1.0  # already too much for the hands that are left
+    # No body position reaches or balances, so there is no effort to show. Keep
+    # the one from before the move.
+    return effort_in(playback, index)
+
+
 def frame_at(playback, time):
     """What to show `time` seconds after the start."""
     moves = playback.attempt.moves
@@ -300,6 +325,7 @@ def frame_at(playback, time):
         moving_limb=None,
         move_number=number,
         energy=playback.states[number].energy,
+        effort=effort_in(playback, number),
         message=message,
     )
 
@@ -318,6 +344,11 @@ def move_frame(playback, index, time):
         moving_limb=move.limb if sliding else None,
         move_number=index + 1,
         energy=playback.states[index if sliding else index + 1].energy,
+        effort=(
+            effort_during(playback, index)
+            if sliding
+            else effort_in(playback, index + 1)
+        ),
         message="",
     )
 
@@ -336,11 +367,19 @@ def fall_frame(playback, time):
         pose = drop_pose(body, pose, drop_time / DROP_TIME)
 
     reason = playback.attempt.ending
+    if drop_time > 0:
+        effort = 0.0  # it let go
+    elif reason == STRENGTH and time >= SLIDE_TIME:
+        effort = 1.0  # the limb arrived, and now the hands give up
+    else:
+        effort = effort_during(playback, index)
+
     return Frame(
         pose=pose,
         moving_limb=move.limb if drop_time <= 0 else None,  # None: it let go
         move_number=index + 1,
         energy=playback.states[index].energy,
+        effort=effort,
         message=fall_message(move, reason) if time >= SLIDE_TIME else "",
     )
 

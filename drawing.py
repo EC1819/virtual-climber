@@ -10,7 +10,10 @@ import pygame
 
 from climber_picture import draw_climber
 from colors import (
-    ENERGY_BACK_COLOR,
+    BAR_BACK_COLOR,
+    EFFORT_HIGH_COLOR,
+    EFFORT_LOW_COLOR,
+    EFFORT_MIDDLE_COLOR,
     ENERGY_HIGH_COLOR,
     ENERGY_LOW_COLOR,
     ENERGY_MIDDLE_COLOR,
@@ -24,6 +27,8 @@ from pictures import (
 )
 
 PANEL_WIDTH = 240  # pixels for the text next to the wall
+BAR_THICKNESS = 14  # pixels, for the energy and the effort
+BAR_GAP = 10  # pixels between the two
 
 HELP_LINES = (
     "Click a hand or foot,",
@@ -68,16 +73,49 @@ def energy_color(energy):
     return ENERGY_LOW_COLOR
 
 
-def draw_energy(surface, energy, starting_energy, y):
-    """Draw the energy number and bar. Returns the y of the bar."""
-    x = panel_x(surface)
-    y = draw_text(surface, f"Energy: {energy:.1f}", x, y, 30)
+def effort_color(percent):
+    if percent < 50:
+        return EFFORT_LOW_COLOR
+    if percent < 80:
+        return EFFORT_MIDDLE_COLOR
+    return EFFORT_HIGH_COLOR
 
-    bar_width = PANEL_WIDTH - MARGIN
-    filled = round(bar_width * energy / starting_energy)
-    pygame.draw.rect(surface, ENERGY_BACK_COLOR, (x, y, bar_width, 14))
-    pygame.draw.rect(surface, energy_color(energy), (x, y, filled, 14))
+
+def draw_bar(surface, text, part, color, y):
+    """Draw a text with a bar below it. part (0 to 1) is how much of it is filled.
+
+    Returns the y of the bar.
+    """
+    x = panel_x(surface)
+    y = draw_text(surface, text, x, y, 30)
+    width = PANEL_WIDTH - MARGIN
+    pygame.draw.rect(surface, BAR_BACK_COLOR, (x, y, width, BAR_THICKNESS))
+    pygame.draw.rect(surface, color, (x, y, round(width * part), BAR_THICKNESS))
     return y
+
+
+def draw_bars(surface, energy, starting_energy, effort, y):
+    """Draw the energy, and below it how hard the hands work.
+
+    effort is the one from the rules: the part of its strength each hand uses.
+    Returns the y of the lower bar.
+    """
+    y = draw_bar(
+        surface,
+        f"Energy: {energy:.1f}",
+        energy / starting_energy,
+        energy_color(energy),
+        y,
+    )
+    # Round first, so that the number and the color can't disagree.
+    percent = round(100 * effort)
+    return draw_bar(
+        surface,
+        f"Hands: {percent}%",
+        percent / 100,
+        effort_color(percent),
+        y + BAR_THICKNESS + BAR_GAP,
+    )
 
 
 def draw_help(surface, lines):
@@ -87,7 +125,9 @@ def draw_help(surface, lines):
 
 
 def draw_panel(surface, game):
-    y = draw_energy(surface, game.state.energy, game.config.starting_energy, MARGIN)
+    y = draw_bars(
+        surface, game.state.energy, game.config.starting_energy, game.effort, MARGIN
+    )
     draw_text(surface, game.message, panel_x(surface), y + 40, 26)
     draw_help(surface, HELP_LINES)
 

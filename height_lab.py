@@ -30,7 +30,7 @@ from colors import (
 from compare_heights import PROJECT_FOLDER
 from drawing import (
     MARGIN,
-    draw_energy,
+    draw_bars,
     draw_help,
     draw_text,
     load_font,
@@ -152,7 +152,8 @@ def draw_panel(surface, lab, frame):
     if frame is not None:
         moves = len(lab.attempt.moves)
         y = draw_text(surface, f"Move {frame.move_number} of {moves}", x, y, 26)
-        y = draw_energy(surface, frame.energy, lab.config.starting_energy, y + 6) + 30
+        starting_energy = lab.config.starting_energy
+        y = draw_bars(surface, frame.energy, starting_energy, frame.effort, y + 6) + 30
         message = message_for(frame, lab.attempt)
     elif lab.start_pose is None:
         message = "At this height, the climber can't hold the start position."
