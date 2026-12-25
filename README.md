@@ -6,7 +6,7 @@ The network climber gets one attempt on a random wall it did not practice on, an
 
 A 2D climber tries a climbing wall, falls, and tries again. The rules are 2D, but the drawing uses depth to bend the elbows and knees. Over many generations, an evolutionary algorithm helps it climb better.
 
-**Status:** both versions are finished. In version one you can move the climber by hand, measure random climbers, evolve better ones, replay them, and compare them on four walls. Version two is a climber that gets one attempt on a wall it has never seen, using two small neural networks. It finished 175 of 215 new walls (81%). See [the final test](#the-final-test). There is also a window with [a height slider](#change-the-height), which had [its own fair test](#the-fair-test-of-other-heights).
+**Status:** both versions are finished. In version one you can move the climber by hand, measure random climbers, evolve better ones, replay them, and compare them on four walls. Version two is a climber that gets one attempt on a wall it has never seen, using two small neural networks. It finished 175 of 215 new walls (81%). See [the final test](#the-final-test). There is also a window where you can [change the climber's body](#change-the-body). Climbing at other heights had [its own fair test](#the-fair-test-of-other-heights).
 
 ## Run it
 
@@ -372,23 +372,31 @@ To save a climb as a GIF, without opening a window:
 
 These two commands made the GIFs in this README. Without `--output`, the script saves `docs/climb.gif` and replaces the old one. Test walls follow the same rule as above.
 
-## Change the height
+## Change the body
 
-To open the window with the height slider, run this from the project folder. It needs the trained networks in `models/`.
+To open the window with the three sliders, run this from the project folder. It needs the trained networks in `models/`.
 
 ```
-.venv\Scripts\python height_lab.py --seed 20003
+.venv\Scripts\python body_lab.py --seed 20003
 ```
 
-This opens the random wall of that seed with a height slider below it, from 140 to 200 cm. It starts at your own height, which has a small mark. The climber changes size while you drag. When you let go, it makes one new attempt, with the rescaled distances of [Other heights](#other-heights).
+This opens the random wall of that seed. The sliders change the height (140 to 200 cm), the weight (40 to 100 kg) and what one hand can hold (10 to 50 kg). They start at your own values, which have a small white mark. Changing the height doesn't change the weight or the strength. When you let go of a slider, the climber with that body makes one attempt, with the rescaled distances of [Other heights](#other-heights).
 
-The strip under the slider shows how the climb ends at 13 heights: green for finished, red for fell, yellow for out of energy and gray for no new moves. A dark box means the climber can't hold the start position at that height.
+To start with other values than your own, add `--weight` or `--strength`, both in kg:
 
-- Drag the slider, or use `Left` / `Right`: change the height by whole centimeters. Hold the key to keep going.
-- Click a box: go to that height.
+```
+.venv\Scripts\python body_lab.py --seed 20003 --weight 70 --strength 40
+```
+
+The strip under each slider shows how the climb ends if only that one thing changes: green for finished, red for fell, yellow for out of energy and gray for no new moves. A dark box means that climber can't hold the start position. An empty box isn't ready yet. If the climb doesn't finish, the window says which single change would have been enough, using the nearest green box of each strip.
+
+- Drag a slider, or use `Left` / `Right`: change it by whole centimeters or kilograms. Hold the key to keep going.
+- `Tab`: choose the next slider. The chosen one has a white ring.
+- Click a box: go to that value.
+- `B`: back to your own body.
 - `Up` / `Down`: next / previous wall.
 - `Space`: pause. `R`: replay from the start.
-- `S`: ask the solver if this height can climb this wall at all, and with how much energy left. This can take a few seconds.
+- `S`: ask the solver if this climber can climb this wall at all, and with how much energy left. This can take a few seconds.
 - `N`: show or hide the hold numbers.
 
 Both groups of test walls (seeds 40000 to 40249 and 50000 to 50129) are refused. This window writes no files.

@@ -4,6 +4,7 @@ import json
 
 import pytest
 
+import body_options
 import main
 from body import load_climber_measurements
 from test_rules import CONFIG
@@ -21,7 +22,7 @@ def games(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "run", shown.append)
     monkeypatch.setattr(main, "load_config", lambda path: CONFIG)
     monkeypatch.setattr(
-        main,
+        body_options,
         "load_climber_measurements",
         lambda folder: load_climber_measurements(tmp_path),
     )

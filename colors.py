@@ -23,7 +23,7 @@ BOX_ENERGY_COLOR = (238, 200, 80)  # yellow
 BOX_NO_MOVES_COLOR = (160, 166, 176)  # gray
 BOX_NO_START_COLOR = (24, 27, 34)  # nearly black: the start can't be held
 BOX_TEXT_COLOR = (24, 24, 28)
-BOX_CHOSEN_COLOR = (255, 255, 255)  # the outline of the height we watch
+BOX_CHOSEN_COLOR = (255, 255, 255)  # the box and the slider that are chosen
 
 # The wall
 WALL_COLOR = (211, 201, 186)
