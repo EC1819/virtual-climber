@@ -1,4 +1,5 @@
 import json
+import math
 
 import pytest
 
@@ -108,6 +109,23 @@ def test_slides_start_and_end_at_the_right_places(saved_file):
     assert playback.attempt.ending == FINISHED
     assert end.message == "Reached the top!"
     assert end.move_number == len(CLIMB_TO_FINISH)
+
+
+def test_elbows_and_knees_never_jump(saved_file):
+    run = make_run(saved_file, (CLIMB_TO_FINISH, finish_score()))
+    playback = make_playback(run, 1)
+    seconds = REST_TIME + len(CLIMB_TO_FINISH) * STEP
+    frames = [
+        frame_at(playback, number / 60).pose.limbs
+        for number in range(math.ceil(seconds * 60) + 1)
+    ]
+
+    largest = max(
+        math.dist(before[limb].joint, after[limb].joint)
+        for before, after in zip(frames, frames[1:])
+        for limb in before
+    )
+    assert largest <= 15  # cm between two frames
 
 
 def test_fall_shows_its_reason_and_drops_to_the_floor(saved_file):
