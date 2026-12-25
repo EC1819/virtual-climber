@@ -4,7 +4,12 @@ import json
 
 import pytest
 
-from body import build_body, load_climber_measurements, standing_reach_difference
+from body import (
+    build_body,
+    load_climber_measurements,
+    scale_measurements,
+    standing_reach_difference,
+)
 
 ONLY_HEIGHT = {
     "height": 100,
@@ -12,6 +17,13 @@ ONLY_HEIGHT = {
     "standing_reach": None,
     "hip_height": None,
     "shoulder_height": None,
+}
+ALL_MEASURED = {
+    "height": 160,
+    "arm_span": 168,
+    "standing_reach": 204,
+    "hip_height": 88,
+    "shoulder_height": 130,
 }
 
 
@@ -80,3 +92,56 @@ def test_example_is_used_without_own_measurements(tmp_path, capsys):
     assert load_climber_measurements(tmp_path)["height"] == 100
     printed = capsys.readouterr().out
     assert printed == "Using the measurements in climber.example.json\n"
+
+
+def test_every_measurement_is_scaled():
+    # 200 / 160 = 1.25
+    assert scale_measurements(ALL_MEASURED, 200) == pytest.approx(
+        {
+            "height": 200,
+            "arm_span": 210,
+            "standing_reach": 255,
+            "hip_height": 110,
+            "shoulder_height": 162.5,
+        }
+    )
+    assert ALL_MEASURED["height"] == 160  # the original did not change
+
+
+def test_every_body_length_is_scaled():
+    body = build_body(ALL_MEASURED)
+    taller = build_body(scale_measurements(ALL_MEASURED, 200))
+
+    expected = {name: 1.25 * length for name, length in vars(body).items()}
+    assert vars(taller) == pytest.approx(expected)
+
+
+def test_missing_measurements_stay_missing():
+    scaled = scale_measurements({**ONLY_HEIGHT, "arm_span": 110}, 150)
+
+    assert scaled == {**ONLY_HEIGHT, "height": 150, "arm_span": pytest.approx(165)}
+
+
+def test_own_height_changes_nothing():
+    own = {**ALL_MEASURED, "height": 160.7, "arm_span": 165.3}
+
+    assert scale_measurements(own, 160.7) == own  # exactly, not approximately
+
+
+def test_only_heights_from_140_to_200_are_allowed():
+    for height in (140, 200):
+        assert scale_measurements(ALL_MEASURED, height)["height"] == pytest.approx(height)
+    for height in (139.9, 200.1):
+        with pytest.raises(ValueError):
+            scale_measurements(ALL_MEASURED, height)
+
+
+def test_scaling_does_not_change_climber_json(tmp_path):
+    path = tmp_path / "climber.json"
+    path.write_text(json.dumps(ALL_MEASURED), encoding="utf-8")
+    before = path.read_bytes()
+
+    build_body(scale_measurements(load_climber_measurements(tmp_path), 200))
+
+    assert path.read_bytes() == before
+    assert [file.name for file in tmp_path.iterdir()] == ["climber.json"]

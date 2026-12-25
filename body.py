@@ -3,6 +3,10 @@
 import json
 from dataclasses import dataclass
 
+# The heights (in cm) that a climber can be scaled to.
+MIN_HEIGHT = 140
+MAX_HEIGHT = 200
+
 
 @dataclass(frozen=True)
 class Body:
@@ -37,6 +41,23 @@ def load_climber_measurements(folder):
     print(f"Using the measurements in {path.name}")
     with open(path, encoding="utf-8") as file:
         return json.load(file)
+
+
+def scale_measurements(measurements, new_height):
+    """The measurements of someone with the same proportions, but another height.
+
+    Returns a new dictionary, so the given one does not change. Missing (null)
+    measurements stay None, and build_body then estimates them from the new height.
+    """
+    if not MIN_HEIGHT <= new_height <= MAX_HEIGHT:
+        raise ValueError(
+            f"The height must be from {MIN_HEIGHT} to {MAX_HEIGHT} cm, not {new_height}"
+        )
+    ratio = new_height / measurements["height"]
+    return {
+        name: None if value is None else value * ratio
+        for name, value in measurements.items()
+    }
 
 
 def measured_or_estimate(measurements, name, estimate):
