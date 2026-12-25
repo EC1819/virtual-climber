@@ -12,7 +12,7 @@ from PIL import Image
 from drawing import window_size
 from final_comparison import PROJECT_FOLDER
 from pictures import WallPicture
-from playback import DROP_TIME, HANG_TIME, REST_TIME, SLIDE_TIME
+from playback import DROP_TIME, HANG_TIME, LAND_TIME, REST_TIME, SLIDE_TIME
 from replay_network import draw_replay, load_replay
 
 FRAMES_PER_SECOND = 20
@@ -27,7 +27,7 @@ def climb_seconds(playback):
     good_moves = len(playback.states) - 1
     seconds = REST_TIME + good_moves * (SLIDE_TIME + REST_TIME)
     if good_moves < len(playback.attempt.moves):  # the last move is a fall
-        seconds += SLIDE_TIME + HANG_TIME + DROP_TIME
+        seconds += SLIDE_TIME + HANG_TIME + DROP_TIME + LAND_TIME
     return seconds
 
 

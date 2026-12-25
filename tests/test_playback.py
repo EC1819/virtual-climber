@@ -8,15 +8,21 @@ from evolution import EvolutionConfig, evolve
 from playback import (
     DROP_TIME,
     HANG_TIME,
+    LAND_TIME,
     REST_TIME,
     SLIDE_TIME,
+    SWING,
     Player,
     ReplayError,
+    drop_pose,
     first_finished_generation,
     frame_at,
+    land_pose,
     load_run,
     make_playback,
+    swing_path,
 )
+from pose import build_pose
 from rules import REACH, Move, PositionCache
 from run_evolution import save_results
 from test_attempt import CLIMB_TO_FINISH
@@ -128,15 +134,48 @@ def test_elbows_and_knees_never_jump(saved_file):
     assert largest <= 15  # cm between two frames
 
 
-def test_fall_shows_its_reason_and_drops_to_the_floor(saved_file):
+def test_only_the_moving_limb_leaves_its_hold(saved_file):
+    run = make_run(saved_file, (CLIMB_TO_FINISH, finish_score()))
+    playback = make_playback(run, 1)
+    for index, move in enumerate(CLIMB_TO_FINISH):
+        state = playback.states[index]
+        for number in range(31):
+            time = REST_TIME + index * STEP + SLIDE_TIME * number / 30
+            for name, limb in frame_at(playback, time).pose.limbs.items():
+                if name != move.limb:
+                    assert limb.end == pytest.approx(WALL.holds[getattr(state, name)])
+
+
+@pytest.mark.parametrize("body_center, side", [((50, 0), 1), ((50, 90), -1)])
+def test_a_swing_goes_away_from_the_body_and_ends_on_the_hold(body_center, side):
+    start, end = (0, 40), (100, 40)  # the body is below or above this path
+    path = [swing_path(start, end, body_center, part / 10) for part in range(11)]
+
+    assert path[0] == start
+    assert path[10] == end
+    assert path[5] == pytest.approx((50, 40 + side * SWING * 100))
+    assert all(side * (y - 40) > 0 for _, y in path[1:10])
+
+
+def make_fall(saved_file):
+    """One good move, then a hand that reaches for a hold that is too far."""
     good, too_far = Move("left_foot", 5), Move("left_hand", 12)
     run = make_run(saved_file, ([good, too_far], 98.75))
     playback = make_playback(run, 1)
     assert playback.attempt.ending == REACH
+    return playback
+
+
+def lowest_point(pose):
+    limbs = pose.limbs.values()
+    return min(point[1] for limb in limbs for point in (limb.joint, limb.end))
+
+
+def test_fall_shows_its_reason_and_drops_to_the_floor(saved_file):
+    playback = make_fall(saved_file)
 
     def lowest(frame):
-        limbs = frame.pose.limbs.values()
-        return min(point[1] for limb in limbs for point in (limb.joint, limb.end))
+        return lowest_point(frame.pose)
 
     failed = REST_TIME + STEP  # when the second move starts
     reaching = frame_at(playback, failed + SLIDE_TIME / 2)
@@ -151,6 +190,43 @@ def test_fall_shows_its_reason_and_drops_to_the_floor(saved_file):
     assert lowest(hanging) == pytest.approx(30)  # the right foot, still on hold 1
     assert lowest(landed) == pytest.approx(0)
     assert landed.message == hanging.message
+    assert landed.moving_limb is None  # no yellow line after letting go
+
+
+def test_nothing_is_ever_below_the_floor_during_a_fall(saved_file):
+    playback = make_fall(saved_file)
+    let_go = REST_TIME + STEP + SLIDE_TIME + HANG_TIME
+    for number in range(round((DROP_TIME + LAND_TIME) * 100) + 1):
+        pose = frame_at(playback, let_go + number / 100).pose
+        assert lowest_point(pose) >= -1e-9  # rounding
+        if number / 100 > DROP_TIME:  # landing and standing up
+            for foot in ("left_foot", "right_foot"):
+                assert pose.limbs[foot].end[1] == pytest.approx(0)
+
+    end = frame_at(playback, FAR_FUTURE)
+    assert lowest_point(end.pose) == pytest.approx(0)
+    assert "Fell: reach" in end.message
+
+
+def test_a_fall_starts_in_the_pose_on_the_wall_and_never_goes_up():
+    # The feet are high, so the hips are already lower than in a normal landing.
+    targets = {
+        "left_hand": (80, 140),
+        "right_hand": (120, 140),
+        "left_foot": (70, 25),
+        "right_foot": (130, 25),
+    }
+    held = build_pose(BODY, (100, 45), targets)
+    first = drop_pose(BODY, held, 0)
+    for name, limb in held.limbs.items():
+        assert first.limbs[name].joint == pytest.approx(limb.joint)
+        assert first.limbs[name].end == pytest.approx(limb.end)
+
+    for number in range(101):
+        dropping = drop_pose(BODY, held, number / 100)
+        assert dropping.hip_center[1] <= 45
+        assert lowest_point(dropping) >= -1e-9
+        assert lowest_point(land_pose(BODY, held, number / 100)) >= -1e-9
 
 
 def test_skipped_moves_are_not_shown(saved_file):

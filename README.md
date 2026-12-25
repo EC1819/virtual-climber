@@ -4,7 +4,7 @@
 
 The network climber gets one attempt on a random wall it did not practice on, and reaches the finish.
 
-A 2D climber tries a climbing wall, falls, and tries again. Over many generations, an evolutionary algorithm helps it climb better.
+A 2D climber tries a climbing wall, falls, and tries again. The rules are 2D, but the drawing uses depth to bend the elbows and knees. Over many generations, an evolutionary algorithm helps it climb better.
 
 **Status:** both versions are finished. In version one you can move the climber by hand, measure random climbers, evolve better ones, replay them, and compare them on four walls. Version two is a climber that gets one attempt on a wall it has never seen, using two small neural networks. It finished 175 of 215 new walls (81%). See [the final test](#the-final-test). There is also a window with [a height slider](#change-the-height), which had [its own fair test](#the-fair-test-of-other-heights).
 

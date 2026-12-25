@@ -1,6 +1,6 @@
 """Replay a saved run: which position to show at which time. No pygame here.
 
-The rules decide every move. The sliding and falling in between are only for looks.
+The rules decide every move. The reaching and falling in between are only for looks.
 """
 
 import json
@@ -10,15 +10,36 @@ from dataclasses import dataclass, replace
 from attempt import FINISH_SCORE, FINISHED, OUT_OF_MOVES, Attempt, run_attempt
 from body import Body, build_body
 from game import fall_message
-from pose import Pose, build_pose
-from rules import Config, Move, PositionCache, holds_in_use, start_state, try_move
+from pose import Pose, build_pose, limb_roots
+from rules import (
+    FEET,
+    HANDS,
+    Config,
+    Move,
+    PositionCache,
+    holds_in_use,
+    start_state,
+    try_move,
+)
 from wall import Wall, build_wall
 
 # All times are in seconds.
 SLIDE_TIME = 0.5  # one move
 REST_TIME = 0.3  # before the first move and after each move
 HANG_TIME = 1.0  # after a failed move, before the climber drops
-DROP_TIME = 0.6
+DROP_TIME = 0.6  # until the feet touch the floor
+LAND_TIME = 0.8  # bending the knees and standing up again
+
+SWING = 0.15  # how far a reaching limb swings out, as a part of its path
+
+LET_GO_PART = 0.4  # the part of the drop in which the limbs leave their holds
+BEND_PART = 0.3  # the part of the landing in which the knees bend
+
+# Body shapes for a fall: (hands, feet). Hands are measured from the shoulders and
+# feet from the hips, as (outward, up) parts of the arm or leg length.
+FALLING = ((0.62, 0.55), (0.16, -0.80))
+LANDING = ((0.62, -0.25), (0.20, -0.62))
+STANDING = ((0.12, -0.95), (0.08, -0.98))
 
 
 class ReplayError(Exception):
@@ -117,13 +138,35 @@ def between(start, end, progress):
     return tuple(a + (b - a) * progress for a, b in zip(start, end))
 
 
-def slide_progress(time):
-    """How far a slide is after `time` seconds, from 0 to 1.
-
-    This curve starts and stops gently instead of moving at one speed.
-    """
-    part = min(max(time / SLIDE_TIME, 0), 1)
+def ease(part):
+    """Turn an even progress (0 to 1) into one that starts and stops gently."""
+    part = min(max(part, 0), 1)
     return part * part * (3 - 2 * part)
+
+
+def slide_progress(time):
+    """How far a move is after `time` seconds, from 0 to 1."""
+    return ease(time / SLIDE_TIME)
+
+
+def swing_path(start, end, body_center, progress):
+    """Where a limb is on its way from start to end, swinging out from the body.
+
+    progress * (1 - progress) is 0 at the start and the end, and largest halfway,
+    where it is 1/4. Times 4 makes that 1.
+    """
+    x, y = between(start, end, progress)
+    # The path turned by 90 degrees, so it is as long as the path itself.
+    out_x, out_y = start[1] - end[1], end[0] - start[0]
+
+    # There are two sides. Turn it around if it points toward the body.
+    middle_x, middle_y = between(start, end, 0.5)
+    away_x, away_y = middle_x - body_center[0], middle_y - body_center[1]
+    if out_x * away_x + out_y * away_y < 0:
+        out_x, out_y = -out_x, -out_y
+
+    step = SWING * 4 * progress * (1 - progress)
+    return (x + step * out_x, y + step * out_y)
 
 
 def hold_positions(run, state):
@@ -134,35 +177,97 @@ def slide_pose(playback, index, progress):
     """The pose while playing the move at `index` (counting from 0)."""
     run = playback.run
     move = playback.attempt.moves[index]
-    targets = hold_positions(run, playback.states[index])
-    targets[move.limb] = between(
-        targets[move.limb], run.wall.holds[move.hold], progress
-    )
 
     # A failed move has no next body position, so then the hips stay in place.
-    hip_center = playback.hip_centers[index]
+    start = end = playback.hip_centers[index]
     if index + 1 < len(playback.hip_centers):
-        hip_center = between(hip_center, playback.hip_centers[index + 1], progress)
-    return build_pose(run.body, hip_center, targets)
+        end = playback.hip_centers[index + 1]
+
+    # The body halfway through the move decides the side of the swing. It is the
+    # same point during the whole move, so the side can't change on the way.
+    body_x, body_y = between(start, end, 0.5)
+    if move.limb in HANDS:
+        body_y += run.body.torso  # hands swing away from the chest, feet from the hips
+
+    targets = hold_positions(run, playback.states[index])
+    targets[move.limb] = swing_path(
+        targets[move.limb], run.wall.holds[move.hold], (body_x, body_y), progress
+    )
+    return build_pose(run.body, between(start, end, progress), targets)
 
 
-def drop_pose(pose, progress):
-    """Move the whole pose down, until its lowest point is on the floor."""
-    points = [pose.hip_center]
-    for limb in pose.limbs.values():
-        points += [limb.joint, limb.end]
-    distance = min(y for _, y in points) * progress
+def shape_targets(body, hip_center, shape):
+    """Where the hands and feet are for a body shape, such as FALLING."""
+    hands, feet = shape
+    targets = {}
+    for name, (x, y) in limb_roots(body, hip_center).items():
+        if name in HANDS:
+            (outward, up), length = hands, body.arm_length
+        else:
+            (outward, up), length = feet, body.leg_length
+        if name.startswith("left"):
+            outward = -outward
+        targets[name] = (x + outward * length, y + up * length)
+    return targets
 
-    def lower(point):
-        return (point[0], point[1] - distance)
 
-    limbs = {
-        name: replace(
-            limb, root=lower(limb.root), joint=lower(limb.joint), end=lower(limb.end)
-        )
-        for name, limb in pose.limbs.items()
-    }
-    return Pose(lower(pose.hip_center), lower(pose.shoulder_center), limbs)
+def between_shapes(start, end, progress):
+    return tuple(between(a, b, progress) for a, b in zip(start, end))
+
+
+def standing_height(body, shape, highest):
+    """How high the hips are if the feet of this shape are on the floor.
+
+    Never more than highest, so that a climber who starts very low can't be
+    lifted by falling.
+    """
+    _, (_, feet_up) = shape
+    return min(-feet_up * body.leg_length, highest)
+
+
+def drop_pose(body, held, part):
+    """Let go and fall, until the feet touch the floor.
+
+    held is the pose on the wall. part is the part of DROP_TIME that is over.
+    """
+    x, start_y = held.hip_center
+    end_y = standing_height(body, FALLING, highest=start_y)
+    # Falling things speed up: the distance grows with the time squared.
+    y = start_y + (end_y - start_y) * part**2
+
+    targets = shape_targets(body, (x, y), FALLING)
+    let_go = ease(part / LET_GO_PART)
+    for name, limb in held.limbs.items():
+        # Where the hand or foot would be if it only moved down with the body.
+        moved_down = (limb.end[0], limb.end[1] - start_y + y)
+        target_x, target_y = between(moved_down, targets[name], let_go)
+        targets[name] = (target_x, max(target_y, 0))  # the floor stops it
+    return build_pose(body, (x, y), targets)
+
+
+def land_pose(body, held, part):
+    """Bend the knees quickly, then stand up slowly. The feet stay on the floor.
+
+    part is the part of LAND_TIME that is over.
+    """
+    x, held_y = held.hip_center
+    touch_y = standing_height(body, FALLING, highest=held_y)
+    low_y = standing_height(body, LANDING, highest=touch_y)
+    if part < BEND_PART:
+        # Fast at first and slower at the end: the legs brake the fall.
+        progress = 1 - (1 - part / BEND_PART) ** 2
+        shape = between_shapes(FALLING, LANDING, progress)
+        y = touch_y + (low_y - touch_y) * progress
+    else:
+        progress = ease((part - BEND_PART) / (1 - BEND_PART))
+        shape = between_shapes(LANDING, STANDING, progress)
+        stand_y = standing_height(body, STANDING, highest=body.leg_length)
+        y = low_y + (stand_y - low_y) * progress
+
+    targets = shape_targets(body, (x, y), shape)
+    for name in FEET:
+        targets[name] = (targets[name][0], 0)
+    return build_pose(body, (x, y), targets)
 
 
 def frame_at(playback, time):
@@ -213,20 +318,22 @@ def move_frame(playback, index, time):
 
 
 def fall_frame(playback, time):
-    """The failed move: reach for the hold, show the reason, then drop."""
+    """The failed move: reach for the hold, show the reason, drop and land."""
     index = len(playback.states) - 1
     move = playback.attempt.moves[index]
+    body = playback.run.body
     pose = slide_pose(playback, index, slide_progress(time))
 
     drop_time = time - SLIDE_TIME - HANG_TIME
-    if drop_time > 0:
-        # Falling things speed up: the distance grows with the time squared.
-        pose = drop_pose(pose, min(drop_time / DROP_TIME, 1) ** 2)
+    if drop_time >= DROP_TIME:
+        pose = land_pose(body, pose, min((drop_time - DROP_TIME) / LAND_TIME, 1))
+    elif drop_time > 0:
+        pose = drop_pose(body, pose, drop_time / DROP_TIME)
 
     reason = playback.attempt.ending
     return Frame(
         pose=pose,
-        moving_limb=move.limb,
+        moving_limb=move.limb if drop_time <= 0 else None,  # None: it let go
         move_number=index + 1,
         energy=playback.states[index].energy,
         message=fall_message(move, reason) if time >= SLIDE_TIME else "",

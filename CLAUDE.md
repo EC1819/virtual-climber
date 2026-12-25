@@ -1,6 +1,6 @@
 # virtual-climber
 
-A 2D stick-figure climber with the user's height tries a climbing wall, falls, and improves over generations using an evolutionary algorithm. The project's author is the only user for now.
+A 2D stick-figure climber with the user's height tries a climbing wall, falls, and improves over generations using an evolutionary algorithm. The rules are 2D, but the drawing uses depth to bend the elbows and knees. The project's author is the only user for now.
 
 ## Version one (finished)
 

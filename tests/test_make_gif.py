@@ -42,7 +42,8 @@ def test_the_climb_has_just_ended_after_climb_seconds(replay):
     end = climb_seconds(playback)
     last = frame_at(playback, FAR_FUTURE)
     assert frame_at(playback, end + 0.01) == last
-    # Just before that, a fall is still dropping, or the message is not there yet.
+    # Just before that, a fallen climber is still standing up, or the message is
+    # not there yet.
     assert frame_at(playback, end - 0.01) != last
 
 
