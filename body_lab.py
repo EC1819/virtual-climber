@@ -20,7 +20,6 @@ from body_sliders import (
     HEIGHT,
     NO_START,
     RANGES,
-    STRENGTH,
     STRIPS,
     WEIGHT,
     BodyLab,
@@ -221,9 +220,13 @@ def draw_panel(surface, lab, frame):
     texts = (message, lab.help_message(), lab.solver_message(), lab.notice)
     draw_messages(surface, texts, left)
 
-    for x, lines in ((left, HELP_LINES), (left + SECOND_HELP_COLUMN, MORE_HELP_LINES)):
+    help_columns = (
+        (HELP_LINES, left, SECOND_HELP_COLUMN),
+        (MORE_HELP_LINES, left + SECOND_HELP_COLUMN, TEXT_WIDTH - SECOND_HELP_COLUMN),
+    )
+    for lines, x, width in help_columns:
         for number, text in enumerate(lines):
-            draw_text(surface, text, x, HELP_Y + number * HELP_LINE, 21)
+            draw_text(surface, text, x, HELP_Y + number * HELP_LINE, 21, width)
 
 
 def draw_lab(surface, lab, wall_picture, rows):

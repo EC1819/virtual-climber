@@ -305,6 +305,31 @@ def test_titles_fit_on_one_line():
     assert body_lab.title_of(STRENGTH, 30.0) == "One hand can hold: 30 kg"
 
 
+def test_help_lines_fit_in_their_columns(window, monkeypatch):
+    """Also if the text is 5% wider, because not every computer draws it the same."""
+    drawn = {}  # for every text: where it starts, its size and the width it gets
+
+    def watched_draw_text(surface, text, x, y, size=22, width=drawing.TEXT_WIDTH):
+        drawn[text] = x, size, width
+        return drawing.draw_text(surface, text, x, y, size, width)
+
+    monkeypatch.setattr(body_lab, "draw_text", watched_draw_text)
+    window.draw()
+
+    left = window.surface.get_width() - PANEL_WIDTH
+    middle = left + body_lab.SECOND_HELP_COLUMN
+    columns = (
+        (body_lab.HELP_LINES, left, middle),
+        (body_lab.MORE_HELP_LINES, middle, left + TEXT_WIDTH),
+    )
+    for lines, start, end in columns:
+        for text in lines:
+            x, size, width = drawn[text]
+            assert x == start
+            assert x + width <= end
+            assert drawing.load_font(size).size(text)[0] * 1.05 <= width
+
+
 def test_the_climber_grows_while_dragging(window):
     shirts = []
     for height in (140, 170, 200):
