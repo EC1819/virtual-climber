@@ -271,3 +271,22 @@ class Player:
 
     def frame(self):
         return frame_at(self.playback, self.time)
+
+
+def make_player(seed, wall, body, config, attempt):
+    """A player for one climb that was just made, instead of a saved run.
+
+    Player shows a run of evolution. One climb is a run with one generation. It
+    plays the moves again with the rules, and stops if the score differs.
+    """
+    return Player(
+        SavedRun(
+            seed=seed,
+            wall=wall,
+            body=body,
+            config=config,
+            scores=[attempt.score],
+            candidates=[list(attempt.moves)],
+            cache=PositionCache(body, wall, config),
+        )
+    )

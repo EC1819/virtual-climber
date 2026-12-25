@@ -28,9 +28,9 @@ from final_comparison import PROJECT_FOLDER, RESULT_FILE, describe_attempt
 from network import OutOfDateError, chance_works, predict_waste
 from network_climber import NO_NEW_MOVES, climb
 from pictures import WallPicture, draw_climber
-from playback import Player, ReplayError, SavedRun
+from playback import Player, ReplayError, make_player
 from random_wall import TEST_SEEDS, is_usable, make_random_wall
-from rules import PositionCache, load_config
+from rules import load_config
 
 HELP_LINES = ("Space: pause", "R: replay", "N: show / hide numbers")
 
@@ -54,18 +54,7 @@ def make_replay(seed, body, config, climbers):
     """Climb the wall of this seed, and get the climb ready to show."""
     wall = make_random_wall(seed)
     attempt = climb(wall, body, config, climbers.chosen)
-    # Player shows a run of evolution. One climb is a run with one generation.
-    # It plays the moves again with the rules, and stops if the score differs.
-    run = SavedRun(
-        seed=seed,
-        wall=wall,
-        body=body,
-        config=config,
-        scores=[attempt.score],
-        candidates=[list(attempt.moves)],
-        cache=PositionCache(body, wall, config),
-    )
-    player = Player(run)
+    player = make_player(seed, wall, body, config, attempt)
     return NetworkReplay(attempt, player, predict_moves(player.playback, climbers))
 
 
