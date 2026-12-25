@@ -59,16 +59,14 @@ def highest_move(moves, situation):
     return max(moves, key=goodness)
 
 
-def confident_moves(network, confidence_level, situation):
+def confident_moves(network, confidence_level, situation, scale):
     """The moves the network is sure enough about.
 
     If there are none, only the move that is most likely to work.
     """
+    wall, state, hip_center = situation.wall, situation.state, situation.hip_center
     moves = situation.moves
-    features = [
-        move_features(situation.state, move, situation.wall, situation.hip_center)
-        for move in moves
-    ]
+    features = [move_features(state, move, wall, hip_center, scale) for move in moves]
     chances = chance_works(network, torch.tensor(features)).tolist()
     confident = [
         move for move, chance in zip(moves, chances) if chance >= confidence_level
@@ -76,26 +74,31 @@ def confident_moves(network, confidence_level, situation):
     return confident or [moves[chances.index(max(chances))]]
 
 
-def network_chooser(network, confidence_level):
-    """Choose the highest move that the network is sure enough about."""
+def network_chooser(network, confidence_level, scale=1.0):
+    """Choose the highest move that the network is sure enough about.
+
+    scale is explained in features.py. 1 is for the body the network practiced with.
+    """
 
     def choose(situation):
-        moves = confident_moves(network, confidence_level, situation)
+        moves = confident_moves(network, confidence_level, situation, scale)
         return highest_move(moves, situation)
 
     return choose
 
 
-def lowest_waste_chooser(network, waste_network, confidence_level):
+def lowest_waste_chooser(network, waste_network, confidence_level, scale=1.0):
     """Of the moves the first network is sure enough about, choose the one that
     wastes the least energy according to the second network.
+
+    Both networks get the same scale, which is explained in features.py.
     """
 
     def choose(situation):
-        moves = confident_moves(network, confidence_level, situation)
+        moves = confident_moves(network, confidence_level, situation, scale)
+        wall, state, hip_center = situation.wall, situation.state, situation.hip_center
         features = [
-            waste_features(situation.state, move, situation.wall, situation.hip_center)
-            for move in moves
+            waste_features(state, move, wall, hip_center, scale) for move in moves
         ]
         wastes = predict_waste(waste_network, torch.tensor(features)).tolist()
         return moves[wastes.index(min(wastes))]

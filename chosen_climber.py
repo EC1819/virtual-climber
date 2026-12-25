@@ -35,23 +35,31 @@ def load_climbing_settings():
         return json.load(file)
 
 
-def build_climbers(network, waste_network, climbing):
-    """climbing is a dictionary with the settings of climbing.json."""
+def build_climbers(network, waste_network, climbing, scale=1.0):
+    """climbing is a dictionary with the settings of climbing.json.
+
+    scale is explained in features.py. Both climbers get the same one.
+    """
     return NetworkClimbers(
         network=network,
         waste_network=waste_network,
-        height_rule=network_chooser(network, climbing["confidence_level"]),
+        height_rule=network_chooser(network, climbing["confidence_level"], scale),
         energy_rule=lowest_waste_chooser(
-            network, waste_network, climbing["waste_confidence_level"]
+            network, waste_network, climbing["waste_confidence_level"], scale
         ),
         use_waste_network=climbing["use_waste_network"],
     )
 
 
-def load_climbers(measurements, settings):
-    """Both climbers, for this body and these settings of config.json."""
+def load_climbers(measurements, settings, height=None):
+    """Both climbers, for these settings of config.json.
+
+    measurements are always the ones the networks were trained with. For a climber
+    of another height, give that height too, and distances are scaled to fit.
+    """
     network = load_network(MOVE_NETWORK_PATH, measurements, settings)
     waste_network = load_network(
         WASTE_NETWORK_PATH, measurements, settings, WasteNetwork
     )
-    return build_climbers(network, waste_network, load_climbing_settings())
+    scale = 1.0 if height is None else measurements["height"] / height
+    return build_climbers(network, waste_network, load_climbing_settings(), scale)

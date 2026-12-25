@@ -2,6 +2,11 @@
 
 Training and climbing must both use these functions. If they described moves in
 different ways, a network would be asked questions it has never practiced.
+
+The networks only practiced with one body. For a climber of another height, scale
+is the practiced height / the climber's height. Every distance is multiplied by it,
+so the network sees the wall as if its own body were climbing a smaller or larger
+one. The numbers that are not distances stay the same.
 """
 
 from rules import LIMBS
@@ -11,7 +16,7 @@ WASTE_FEATURE_COUNT = 27
 CM_PER_METER = 100
 
 
-def move_features(state, move, wall, hip_center):
+def move_features(state, move, wall, hip_center, scale=1.0):
     """The 22 numbers of a move. All four limbs must be on the wall.
 
     hip_center is the hip midpoint before the move. The numbers only describe
@@ -22,7 +27,8 @@ def move_features(state, move, wall, hip_center):
     -  2: x and y of the target hold, from the hips
     -  4: which limb moves: 1 for that limb, 0 for the others
 
-    Limbs are always in the order of LIMBS. Distances are in meters.
+    Limbs are always in the order of LIMBS. Distances are in meters,
+    multiplied by scale.
     """
     current = [wall.holds[getattr(state, limb)] for limb in LIMBS]
     target = wall.holds[move.hold]
@@ -32,14 +38,14 @@ def move_features(state, move, wall, hip_center):
     middle = (sum(x for x, _ in after) / 4, sum(y for _, y in after) / 4)
 
     return [
-        *offsets(after, middle),
-        *offsets(current, hip_center),
-        *offsets([target], hip_center),
+        *offsets(after, middle, scale),
+        *offsets(current, hip_center, scale),
+        *offsets([target], hip_center, scale),
         *(1.0 if limb == move.limb else 0.0 for limb in LIMBS),
     ]
 
 
-def waste_features(state, move, wall, hip_center):
+def waste_features(state, move, wall, hip_center, scale=1.0):
     """The 27 numbers of a move for the network that predicts wasted energy.
 
     Which way to go depends on where the finish is, so it adds to move_features:
@@ -52,17 +58,21 @@ def waste_features(state, move, wall, hip_center):
     finish_hold = wall.finish["left_hand"]
     finish = wall.holds[finish_hold]
     return [
-        *move_features(state, move, wall, hip_center),
-        *offsets([finish], hip_center),
-        *offsets([finish], wall.holds[move.hold]),
+        *move_features(state, move, wall, hip_center, scale),
+        *offsets([finish], hip_center, scale),
+        *offsets([finish], wall.holds[move.hold], scale),
         1.0 if move.hold == finish_hold else 0.0,
     ]
 
 
-def offsets(points, origin):
-    """x and y of every point, measured from the origin, in meters."""
+def offsets(points, origin, scale):
+    """x and y of every point, measured from the origin, in meters times scale.
+
+    Every distance the networks get is made here, so this is the only place that
+    has to know about scale.
+    """
     numbers = []
     for x, y in points:
-        numbers.append((x - origin[0]) / CM_PER_METER)
-        numbers.append((y - origin[1]) / CM_PER_METER)
+        numbers.append((x - origin[0]) / CM_PER_METER * scale)
+        numbers.append((y - origin[1]) / CM_PER_METER * scale)
     return numbers
