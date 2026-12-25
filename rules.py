@@ -94,46 +94,29 @@ def legal_moves(state, wall):
     return [move for move in moves if is_legal_move(state, move)]
 
 
-def find_position(state, body, wall, config):
+def find_position(state, body, wall, config, cache=None):
     """Find the best allowed body position: straight limbs, near the middle.
 
     Returns (position, None), or (None, reason) if no position is allowed.
+    The cache is optional, as in try_move. Its limb tables are used here.
     """
     used = holds_in_use(state)
     if len(used) < 2 or not any(hand in used for hand in HANDS):
         return None, BALANCE
+    if cache is None:
+        cache = PositionCache(body, wall, config)
 
     # x and y are tables with one entry per grid point. All the math below is
     # done on every point at once, which is much faster than a Python loop.
-    # arange leaves out its end value, so a tiny extra bit includes the wall's edge.
-    step = config.grid_step
-    x, y = np.meshgrid(
-        np.arange(0, wall.width + 1e-9, step), np.arange(0, wall.height + 1e-9, step)
-    )
-    roots = limb_roots(body, (x, y))
+    x, y = cache.x, cache.y
 
+    # These two are new tables, so the kept limb tables never change.
     allowed = np.full(x.shape, True)
     total_bend = np.zeros(x.shape)
     for limb, hold in used.items():
-        hold_x, hold_y = wall.holds[hold]
-        root_x, root_y = roots[limb]
-        distance = np.hypot(root_x - hold_x, root_y - hold_y)
-
-        if limb in HANDS:
-            longest = body.arm_length
-            shortest = abs(body.upper_arm - body.forearm)
-        else:
-            longest = body.leg_length
-            # A real knee stops long before the leg is folded flat.
-            shortest = max(
-                config.min_leg_fold * body.leg_length,
-                abs(body.thigh - body.lower_leg),
-            )
-            allowed &= hold_y < y  # feet must be below the hips
-
-        # A fully folded limb still has some length, so a hold can be too close.
-        allowed &= (shortest <= distance) & (distance <= longest)
-        total_bend += 1 - distance / longest
+        usable, bend = cache.limb_table(limb, hold)
+        allowed &= usable
+        total_bend += bend
 
     if not allowed.any():
         return None, REACH
@@ -163,6 +146,8 @@ def find_position(state, body, wall, config):
 class PositionCache:
     """Remembers what find_position answered for each set of four holds.
 
+    It also keeps the limb tables that new answers are made from.
+
     The answers depend on the body, wall and config, so a cache belongs to one
     set of those. They do not depend on energy, so energy is not in the key.
     """
@@ -172,11 +157,56 @@ class PositionCache:
         self.wall = wall
         self.config = config
         self.answers = {}
+        self.limb_tables = {}  # (limb, hold id) -> (usable, bend)
+
+        # The hip midpoints we try, as one table for x and one for y.
+        # arange leaves out its end value, so a tiny extra bit includes the wall's edge.
+        step = config.grid_step
+        self.x, self.y = np.meshgrid(
+            np.arange(0, wall.width + 1e-9, step),
+            np.arange(0, wall.height + 1e-9, step),
+        )
+
+    def limb_table(self, limb, hold):
+        """Two tables with one entry per body position, made only once.
+
+        The first says whether the limb can use the hold from there, the second
+        how bent the limb is. Other limbs make no difference to either.
+        """
+        key = (limb, hold)
+        if key not in self.limb_tables:
+            self.limb_tables[key] = self.make_limb_table(limb, hold)
+        return self.limb_tables[key]
+
+    def make_limb_table(self, limb, hold):
+        body = self.body
+        hold_x, hold_y = self.wall.holds[hold]
+        root_x, root_y = limb_roots(body, (self.x, self.y))[limb]
+        distance = np.hypot(root_x - hold_x, root_y - hold_y)
+
+        if limb in HANDS:
+            longest = body.arm_length
+            shortest = abs(body.upper_arm - body.forearm)
+        else:
+            longest = body.leg_length
+            # A real knee stops long before the leg is folded flat.
+            shortest = max(
+                self.config.min_leg_fold * body.leg_length,
+                abs(body.thigh - body.lower_leg),
+            )
+
+        # A fully folded limb still has some length, so a hold can be too close.
+        usable = (shortest <= distance) & (distance <= longest)
+        if limb in FEET:
+            usable &= hold_y < self.y  # feet must be below the hips
+        return usable, 1 - distance / longest
 
     def find_position(self, state):
         key = (state.left_hand, state.right_hand, state.left_foot, state.right_foot)
         if key not in self.answers:
-            self.answers[key] = find_position(state, self.body, self.wall, self.config)
+            self.answers[key] = find_position(
+                state, self.body, self.wall, self.config, self
+            )
         return self.answers[key]
 
 

@@ -4,7 +4,9 @@ from dataclasses import replace
 import pytest
 
 from attempt import FINISHED, OUT_OF_MOVES, average_hold_height, run_attempt
+from random_wall import make_random_wall
 from rules import (
+    BALANCE,
     LIMBS,
     REACH,
     Move,
@@ -111,6 +113,38 @@ def test_cache_gives_the_same_answers_as_find_position():
     stored = len(cache.answers)
     assert [cache.find_position(state) for state in states] == answers
     assert len(cache.answers) == stored
+
+
+def test_kept_limb_tables_give_the_same_answers_as_new_ones():
+    wall = make_random_wall(1000)  # a training wall
+    start = start_state(wall, CONFIG)
+    rng = random.Random(0)
+    choices = [None, *wall.holds]
+    states = [
+        State(*(rng.choice(choices) for _ in LIMBS), energy=100) for _ in range(1000)
+    ]
+    # As above, add states around the start, where many positions are allowed.
+    states += [
+        replace(start, **{limb: hold, other: other_hold})
+        for limb in LIMBS
+        for other in LIMBS
+        for hold in choices
+        for other_hold in choices
+    ]
+
+    # Without a cache, every question makes its own tables.
+    answers = [find_position(state, BODY, wall, CONFIG) for state in states]
+    assert {reason for _, reason in answers} == {None, REACH, BALANCE}
+
+    # Calling the function itself skips the kept answers, so all of these come
+    # from the same few tables. The second round shows that using them changed nothing.
+    cache = PositionCache(BODY, wall, CONFIG)
+    for _ in range(2):
+        with_tables = [
+            find_position(state, BODY, wall, CONFIG, cache) for state in states
+        ]
+        assert with_tables == answers
+    assert len(cache.limb_tables) == len(LIMBS) * len(wall.holds)
 
 
 def test_try_move_gives_the_same_result_with_a_cache():
