@@ -14,6 +14,7 @@ import torch
 from attempt import FINISHED
 from body import MAX_HEIGHT, MIN_HEIGHT, load_climber_measurements
 from chosen_climber import load_climbers
+from climber_picture import draw_climber
 from colors import (
     BOX_CHOSEN_COLOR,
     BOX_ENERGY_COLOR,
@@ -48,7 +49,7 @@ from height_slider import (
 )
 from network import OutOfDateError
 from network_climber import NO_NEW_MOVES
-from pictures import WallPicture, draw_climber
+from pictures import WallPicture
 from replay_network import message_for
 from rules import BALANCE, ENERGY, REACH, load_config
 

@@ -16,6 +16,7 @@ from attempt import Attempt
 from body import build_body, load_climber_measurements
 from chosen_climber import load_climbers
 from compare_heights import HEIGHT_TEST
+from climber_picture import draw_climber
 from drawing import (
     MARGIN,
     draw_energy,
@@ -28,7 +29,7 @@ from features import move_features, waste_features
 from final_comparison import PROJECT_FOLDER, RESULT_FILE, describe_attempt
 from network import OutOfDateError, chance_works, predict_waste
 from network_climber import NO_NEW_MOVES, climb
-from pictures import WallPicture, draw_climber
+from pictures import WallPicture
 from playback import Player, ReplayError, make_player
 from random_wall import (
     HEIGHT_TEST_SEEDS,

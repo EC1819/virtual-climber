@@ -1,13 +1,14 @@
 """Draw the text panel, and the window for climbing by hand.
 
-Only this file, pictures.py, replay.py, replay_network.py, height_lab.py and
-make_gif.py use pygame.
+Only this file, pictures.py, climber_picture.py, replay.py, replay_network.py,
+height_lab.py and make_gif.py use pygame.
 """
 
 from functools import lru_cache
 
 import pygame
 
+from climber_picture import draw_climber
 from colors import (
     ENERGY_BACK_COLOR,
     ENERGY_HIGH_COLOR,
@@ -18,7 +19,6 @@ from colors import (
 from pictures import (
     MARGIN,
     WallPicture,
-    draw_climber,
     picture_size,
     to_wall,
 )
@@ -94,7 +94,10 @@ def draw_panel(surface, game):
 
 def draw_game(surface, game, wall_picture):
     wall_picture.draw(surface)
-    draw_climber(surface, game.wall, game.body, game.pose, game.selected)
+    # You have to click hands and feet here, so show them behind the body too.
+    draw_climber(
+        surface, game.wall, game.body, game.pose, game.selected, show_hidden=True
+    )
     draw_panel(surface, game)
 
 

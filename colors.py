@@ -44,11 +44,17 @@ HOLD_BOLT_COLOR = (40, 36, 34)
 NUMBER_COLOR = (72, 64, 56)
 
 # The climber
-# The sleeves and hands are a darker shade of the shirt and skin.
+# These are the colors in the light. The shade on each part is made from them.
 SKIN_COLOR = (222, 170, 128)
 HAIR_COLOR = (62, 40, 30)
 SHIRT_COLOR = (38, 132, 140)
 SHORTS_COLOR = (44, 50, 74)
 SHOE_COLOR = (212, 84, 50)
+RUBBER_COLOR = (40, 38, 42)  # the edge of the shoes
+BELT_COLOR = (30, 32, 44)
+BAG_COLOR = (222, 168, 52)  # the chalk bag
 OUTLINE_COLOR = (28, 28, 32)
-SELECTED_COLOR = (252, 194, 40)  # the outline of the selected or moving limb
+SELECTED_COLOR = (252, 194, 40)  # the line around the selected or moving limb
+# The line around hands and shoes that the body covers. The fourth number is how
+# solid it is, from 0 (invisible) to 255.
+HIDDEN_LINE_COLOR = (0, 0, 0, 110)

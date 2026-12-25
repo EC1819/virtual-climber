@@ -5,6 +5,7 @@ import sys
 
 import pygame
 
+from climber_picture import draw_climber
 from drawing import (
     MARGIN,
     draw_energy,
@@ -13,7 +14,7 @@ from drawing import (
     open_window,
     panel_x,
 )
-from pictures import WallPicture, draw_climber
+from pictures import WallPicture
 from playback import Player, ReplayError, load_run
 
 HELP_LINES = (

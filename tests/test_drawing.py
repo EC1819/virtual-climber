@@ -1,6 +1,8 @@
 """The windows are drawn without a screen, by SDL's "dummy" video driver."""
 
 import math
+import random
+from dataclasses import replace
 
 import pygame
 import pytest
@@ -11,6 +13,15 @@ import replay
 import replay_network
 from attempt import run_attempt
 from chosen_climber import build_climbers
+from climber_picture import (
+    SPLINE_STEPS,
+    WRIST_BEFORE_HOLD,
+    Figure,
+    Painter,
+    draw_climber,
+    smooth_line,
+    tangent_corners,
+)
 from colors import (
     ENERGY_HIGH_COLOR,
     ENERGY_LOW_COLOR,
@@ -18,6 +29,7 @@ from colors import (
     FINISH_COLOR,
     HOLD_COLORS,
     SELECTED_COLOR,
+    SHIRT_COLOR,
     SHOE_COLOR,
     SKIN_COLOR,
 )
@@ -25,11 +37,8 @@ from game import CLICK_RADIUS, Game
 from network import MoveNetwork, WasteNetwork
 from pictures import (
     WallPicture,
-    darker,
-    draw_climber,
     hold_color,
     hold_shape,
-    tangent_corners,
     to_screen,
 )
 from playback import REST_TIME, SLIDE_TIME, Player, SavedRun
@@ -196,6 +205,17 @@ def test_replays_outline_the_moving_limb(name):
     assert count_pixels(surface, SELECTED_COLOR) > 50
 
 
+def has_color(surface, point, color, distance=0):
+    """Whether this place on the wall, or a pixel close to it, has the color."""
+    x, y = to_screen(point, WALL)
+    steps = range(-distance, distance + 1)
+    pixels = [surface.get_at((x + a, y + b)) for a in steps for b in steps]
+    # Shrinking rounds, so a color can be off by a little.
+    return any(
+        tuple(pixel)[:3] == pytest.approx(tuple(color)[:3], abs=3) for pixel in pixels
+    )
+
+
 def test_elbows_knees_hands_and_feet_are_drawn_where_the_pose_puts_them():
     # Arms and legs wide apart, so that no part covers another.
     targets = {
@@ -208,11 +228,147 @@ def test_elbows_knees_hands_and_feet_are_drawn_where_the_pose_puts_them():
     surface = drawing.open_window(WALL)
     draw_climber(surface, WALL, BODY, pose, None)
     for name, limb in pose.limbs.items():
-        end_color = darker(SKIN_COLOR) if name.endswith("hand") else SHOE_COLOR
-        for point, color in ((limb.joint, SKIN_COLOR), (limb.end, end_color)):
-            drawn = surface.get_at(to_screen(point, WALL))
-            # Shrinking rounds, so a color can be off by a little.
-            assert tuple(drawn)[:3] == pytest.approx(tuple(color)[:3], abs=3)
+        assert has_color(surface, limb.joint, SKIN_COLOR)
+        if name.endswith("foot"):
+            assert has_color(surface, limb.end, SHOE_COLOR)
+        else:
+            # A line between two fingers is right on the hold, so look next to it.
+            assert has_color(surface, limb.end, SKIN_COLOR, distance=2)
+
+
+def player_of(subject):
+    """Both replays are played by a Player. replay.py has nothing around it."""
+    return subject if isinstance(subject, Player) else subject.player
+
+
+HIDDEN_HAND = (108, 160)  # behind the chest, away from the folds in the shirt
+
+
+def hidden_hand_poses():
+    """A pose with the right hand behind the body, and one with it elsewhere.
+
+    Only that hand is different, so the shirt looks the same in both.
+    """
+    targets = {
+        "left_hand": (45, 215),
+        "right_hand": HIDDEN_HAND,
+        "left_foot": (55, 60),
+        "right_foot": (145, 60),
+    }
+    hidden = build_pose(BODY, (100, 130), targets)
+    elsewhere = replace(hidden.limbs["right_hand"], end=(170, 160))
+    return hidden, replace(hidden, limbs={**hidden.limbs, "right_hand": elsewhere})
+
+
+def test_a_hand_in_front_of_the_chest_is_covered_by_the_shirt():
+    hidden, elsewhere = hidden_hand_poses()
+    surface = drawing.open_window(WALL)
+    draw_climber(surface, WALL, BODY, hidden, None)
+    assert has_color(surface, HIDDEN_HAND, SHIRT_COLOR)
+    # The hand is really drawn there. Only the body is in front of it.
+    assert hidden.limbs["right_hand"].end == pytest.approx(HIDDEN_HAND)
+
+
+@pytest.mark.parametrize(
+    "module, make_subject, is_visible",
+    [
+        (drawing, lambda: Game(BODY, WALL, CONFIG), True),
+        (replay, make_player, False),
+        (replay_network, make_network_replay, False),
+    ],
+    ids=["main", "replay", "replay_network"],
+)
+def test_only_main_shows_where_a_covered_hand_is(
+    module, make_subject, is_visible, monkeypatch
+):
+    subject = make_subject()
+    wall = WALL if module is drawing else player_of(subject).run.wall
+    surface = drawing.open_window(wall)
+    wall_picture = WallPicture(wall)
+    x, y = to_screen(HIDDEN_HAND, wall)
+
+    def picture_around_the_hand(pose):
+        if module is drawing:
+            subject.pose = pose
+            drawing.draw_game(surface, subject, wall_picture)
+        else:
+            player = player_of(subject)
+            frame = replace(player.frame(), pose=pose)
+            monkeypatch.setattr(player, "frame", lambda: frame)
+            module.draw_replay(surface, subject, wall_picture)
+        part = surface.subsurface((x - 12, y - 12, 24, 24))
+        return pygame.image.tobytes(part, "RGB")
+
+    hidden, elsewhere = (picture_around_the_hand(p) for p in hidden_hand_poses())
+    assert (hidden != elsewhere) == is_visible
+
+
+@pytest.mark.parametrize("limb", ["left_hand", "right_hand", "left_foot", "right_foot"])
+def test_a_covered_limb_still_gets_its_yellow_line(limb):
+    # Both hands are behind the chest, and the feet are right below the hips.
+    targets = {
+        "left_hand": (92, 160),
+        "right_hand": HIDDEN_HAND,
+        "left_foot": (96, 80),
+        "right_foot": (104, 80),
+    }
+    pose = build_pose(BODY, (100, 130), targets)
+    surface = pygame.Surface(drawing.window_size(WALL))
+    draw_climber(surface, WALL, BODY, pose, None)
+    assert count_pixels(surface, SELECTED_COLOR) == 0
+    draw_climber(surface, WALL, BODY, pose, limb)
+    assert count_pixels(surface, SELECTED_COLOR) > 50
+
+
+def test_no_part_of_the_climber_is_cut_off(monkeypatch):
+    # Only a small box around the climber is drawn. If something touches its
+    # border, the box is too small.
+    real_shrink = Painter.shrink
+
+    def checked_shrink(painter):
+        width, height = painter.big.get_size()
+        used = painter.big.get_bounding_rect()
+        assert used.left > 0 and used.right < width
+        assert used.top > 0 and used.bottom < height
+        return real_shrink(painter)
+
+    monkeypatch.setattr(Painter, "shrink", checked_shrink)
+    surface = pygame.Surface(drawing.window_size(WALL))
+    rng = random.Random(0)
+    for _ in range(100):
+        targets = {}
+        for limb in WALL.start:
+            low, high = (-40, 150) if limb.endswith("hand") else (-110, 30)
+            targets[limb] = (100 + rng.uniform(-110, 110), 130 + rng.uniform(low, high))
+        pose = build_pose(BODY, (100, 130), targets)
+        selected = rng.choice(list(targets))
+        draw_climber(surface, WALL, BODY, pose, selected, show_hidden=True)
+
+
+def test_a_smooth_line_goes_through_all_its_points():
+    points = [(0, 0), (10, 2), (14, 9), (3, 12)]
+    assert smooth_line(points)[::SPLINE_STEPS] == [pytest.approx(p) for p in points]
+
+
+def test_toes_turn_gradually_when_the_foot_crosses_over():
+    angles = []
+    for x in range(20, 181):  # one cm at a time, from far left to far right
+        pose = build_pose(BODY, (100, 130), {"right_foot": (x, 125)})
+        toes_x, toes_y = Figure(BODY, pose).toes("right_foot")
+        angles.append(math.degrees(math.atan2(toes_y, toes_x)))
+
+    assert angles[0] < -90 < angles[-1]  # first to the left, at the end to the right
+    steps = [abs(after - before) for before, after in zip(angles, angles[1:])]
+    assert max(steps) < 5
+
+
+def test_a_hand_is_not_longer_than_a_forearm_that_points_at_the_wall():
+    pose = build_pose(BODY, (100, 130), {})
+    limb = replace(pose.limbs["left_hand"], joint=(50, 150), end=(50, 153))
+    figure = Figure(BODY, replace(pose, limbs={**pose.limbs, "left_hand": limb}))
+
+    wrist = figure.before_hold("left_hand", WRIST_BEFORE_HOLD)
+    assert 150 < wrist[1] < 153
 
 
 def test_the_sides_of_a_tapered_limb_touch_both_circles():
