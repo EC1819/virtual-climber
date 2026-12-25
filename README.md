@@ -321,6 +321,25 @@ To save a climb as a GIF, without opening a window:
 
 These two commands made the GIFs in this README. Without `--output`, the script saves `docs/climb.gif` and replaces the old one. Test walls follow the same rule as above.
 
+## Change the height
+
+```
+.venv\Scripts\python height_lab.py --seed 20003
+```
+
+This opens the random wall of that seed with a height slider below it, from 140 to 200 cm. It starts at your own height, which has a small mark. The climber changes size while you drag. When you let go, it makes one new attempt, with the rescaled distances of [Other heights](#other-heights).
+
+The strip under the slider shows how the climb ends at 13 heights: green for finished, red for fell, yellow for out of energy and gray for no new moves. A dark box means the climber can't hold the start position at that height.
+
+- Drag the slider, or use `Left` / `Right`: change the height by whole centimeters. Hold the key to keep going.
+- Click a box: go to that height.
+- `Up` / `Down`: next / previous wall.
+- `Space`: pause. `R`: replay from the start.
+- `S`: ask the solver if this height can climb this wall at all, and with how much energy left. This can take a few seconds.
+- `N`: show or hide the hold numbers.
+
+Test walls (seeds 40000 to 40249) are refused. This window writes no files.
+
 ## Test it
 
 ```

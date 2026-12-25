@@ -1,6 +1,7 @@
 """Draw the text panel, and the window for climbing by hand.
 
-Only this file, pictures.py, replay.py, replay_network.py and make_gif.py use pygame.
+Only this file, pictures.py, replay.py, replay_network.py, height_lab.py and
+make_gif.py use pygame.
 """
 
 from functools import lru_cache
@@ -109,11 +110,13 @@ def handle_event(event, game, wall_picture):
         wall_picture.handle_key(event.key)
 
 
-def open_window(wall):
+def open_window(wall, extra_height=0):
+    """extra_height is for something below the wall and the panel, in pixels."""
     pygame.init()
+    width, height = window_size(wall)
     # SCALED shrinks the picture if the screen is too small for it.
     surface = pygame.display.set_mode(
-        window_size(wall), pygame.SCALED | pygame.RESIZABLE
+        (width, height + extra_height), pygame.SCALED | pygame.RESIZABLE
     )
     pygame.display.set_caption("virtual-climber")
     return surface
