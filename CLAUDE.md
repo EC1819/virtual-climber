@@ -26,13 +26,24 @@ Built one at a time, in this order.
 
 Random walls are split by seed into training, validation and test groups. The test walls were used once, for the final comparison. Don't use them to make choices.
 
+## Height slider (finished)
+
+A window that changes the climber's height from 140 to 200 cm. The networks were not trained again: distances are rescaled to the body they practiced with.
+
+1. Scale the body, and rescale the distances for the networks.
+2. Compare seven heights on the validation walls.
+3. The slider window.
+4. One fair test, on its own group of walls (seeds 50000 to 50129).
+
+The height test walls were used once, for that test. Don't use them to make choices either.
+
 ## Not in this version
 
 - Photos
 - Video
 - 3D
 - A physics engine
-- Height or weight sliders
+- A weight slider. It needs a strength rule first: without one, weight would change nothing.
 
 ## How to work with me
 

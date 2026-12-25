@@ -6,7 +6,7 @@ The network climber gets one attempt on a random wall it did not practice on, an
 
 A 2D climber tries a climbing wall, falls, and tries again. Over many generations, an evolutionary algorithm helps it climb better.
 
-**Status:** both versions are finished. In version one you can move the climber by hand, measure random climbers, evolve better ones, replay them, and compare them on four walls. Version two is a climber that gets one attempt on a wall it has never seen, using two small neural networks. It finished 175 of 215 new walls (81%). See [the final test](#the-final-test).
+**Status:** both versions are finished. In version one you can move the climber by hand, measure random climbers, evolve better ones, replay them, and compare them on four walls. Version two is a climber that gets one attempt on a wall it has never seen, using two small neural networks. It finished 175 of 215 new walls (81%). See [the final test](#the-final-test). There is also a window with [a height slider](#change-the-height), which had [its own fair test](#the-fair-test-of-other-heights).
 
 ## Run it
 
@@ -131,6 +131,7 @@ Version two uses random walls, split by seed so that no wall is in two groups:
 - training: seeds 1000 to 1499
 - validation: seeds 20000 to 20129
 - test: seeds 40000 to 40249
+- height test: seeds 50000 to 50129, only for [the fair test of other heights](#the-fair-test-of-other-heights)
 
 The test group first used seeds 30000 to 30249. An early experiment outside this repository had already used those walls, so they were replaced before any climber here was tested on them.
 
@@ -299,6 +300,44 @@ The solver first finds which of the 130 validation walls each height can climb. 
 - **Without it, short climbers mostly fall and tall ones mostly run out of energy.** The networks still judge moves by the original reach.
 - **Rescaling is not perfect.** Three settings in `config.json` stay fixed in centimeters: `balance_margin`, `centering_distance` and `grid_step`. The networks also never practiced on walls that small or that large.
 
+### The fair test of other heights
+
+```
+.venv\Scripts\python compare_heights.py --test
+```
+
+The table above uses the validation walls, which had also been used to choose the settings. So the same comparison ran once on 130 walls that nothing had used before. The question was fixed first: over all seven heights together, does the chosen climber finish more walls with rescaled distances than without? Nothing was changed after seeing the result. The script saves it in `results/height_test.json`, and only shows the saved result if you run it again.
+
+| Height | Climbable walls | Distances | Finished | Fell | Out of energy |
+|---|---|---|---|---|---|
+| 140 cm | 82 | not rescaled | 3 | 78 | 1 |
+| | | rescaled | **46** | 13 | 23 |
+| 150 cm | 100 | not rescaled | 36 | 59 | 5 |
+| | | rescaled | **72** | 3 | 25 |
+| 160 cm | 108 | not rescaled | **93** | 5 | 10 |
+| | | rescaled | 92 | 5 | 11 |
+| 170 cm | 112 | not rescaled | 96 | 2 | 14 |
+| | | rescaled | **98** | 5 | 9 |
+| 180 cm | 115 | not rescaled | 97 | 1 | 17 |
+| | | rescaled | **104** | 4 | 7 |
+| 190 cm | 119 | not rescaled | 97 | 5 | 17 |
+| | | rescaled | **108** | 3 | 8 |
+| 200 cm | 124 | not rescaled | 94 | 4 | 26 |
+| | | rescaled | **115** | 0 | 9 |
+| **All heights** | 760 | not rescaled | 516 | 154 | 90 |
+| | | rescaled | **635** | 33 | 92 |
+
+- **The answer is yes.** With rescaled distances the climber finished 635 of 760 climbs (84%), against 516 (68%) without. It finished 145 climbs only with rescaling, and 26 only without.
+- **Most of the gain is at 140 and 150 cm**, where the climber mostly fell without it: 79 of the 119 extra finishes.
+- **At 160 and 170 cm there is almost no difference**: 1 finish fewer and 2 more. That is close to the original height, and differences that small can easily be luck.
+
+### Limits of the height test
+
+- All body parts grow by the same amount, but real people have different proportions.
+- The model has no weight or strength, so being taller is an advantage here: a longer reach costs nothing. That is not true for real climbing. Only 1 of the 130 test walls could be climbed at some height but not at the next taller one.
+- The networks practiced only with my body, and they are weakest for short climbers. With rescaling, they finished 56% of the climbable walls at 140 cm and 72% at 150 cm, against 85% to 93% at the other heights.
+- All seven heights climbed the same 130 walls, so the 760 climbs are not 760 separate tests.
+
 ## Watch the network climb
 
 ```
@@ -310,7 +349,7 @@ This shows the chosen climber on the random wall of that seed. The panel shows h
 - `Space`: pause. `R`: replay from the start.
 - `N`: show or hide the hold numbers.
 - Some validation walls to try: 20000 (it finishes), 20003 (it falls) and 20018 (it runs out of energy). These endings are for my measurements.
-- Test walls (seeds 40000 to 40249) only work after the final test was run.
+- Test walls (seeds 40000 to 40249) only work after the final test was run, and height test walls (seeds 50000 to 50129) after `compare_heights.py --test`.
 
 To save a climb as a GIF, without opening a window:
 
@@ -322,6 +361,8 @@ To save a climb as a GIF, without opening a window:
 These two commands made the GIFs in this README. Without `--output`, the script saves `docs/climb.gif` and replaces the old one. Test walls follow the same rule as above.
 
 ## Change the height
+
+To open the window with the height slider, run this from the project folder. It needs the trained networks in `models/`.
 
 ```
 .venv\Scripts\python height_lab.py --seed 20003
@@ -338,7 +379,7 @@ The strip under the slider shows how the climb ends at 13 heights: green for fin
 - `S`: ask the solver if this height can climb this wall at all, and with how much energy left. This can take a few seconds.
 - `N`: show or hide the hold numbers.
 
-Test walls (seeds 40000 to 40249) are refused. This window writes no files.
+Both groups of test walls (seeds 40000 to 40249 and 50000 to 50129) are refused. This window writes no files.
 
 ## Test it
 
