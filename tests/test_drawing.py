@@ -187,6 +187,22 @@ def test_main_outlines_the_selected_limb():
         assert count_pixels(surface, SELECTED_COLOR) > 50
 
 
+def test_the_panel_shows_the_round(monkeypatch):
+    texts = []
+    real_draw_text = replay_network.draw_text
+
+    def watched_draw_text(surface, text, *others):
+        texts.append(text)
+        return real_draw_text(surface, text, *others)
+
+    monkeypatch.setattr(replay_network, "draw_text", watched_draw_text)
+    subject = replace(make_network_replay(), round_number=2)
+    wall = subject.player.run.wall
+    surface = drawing.open_window(wall)
+    replay_network.draw_replay(surface, subject, WallPicture(wall))
+    assert texts[:2] == ["Wall 0", "Practice round 2"]
+
+
 @pytest.mark.parametrize("name", ["replay", "replay_network"])
 def test_replays_outline_the_moving_limb(name):
     if name == "replay":

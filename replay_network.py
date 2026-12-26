@@ -2,6 +2,9 @@
 
 It climbs the random wall of that seed in one attempt. Then the playback of
 replay.py shows the moves it chose.
+
+With --weight and --strength, both in kg, another climber makes the climb. With
+--round 0 it is the climber of that round of practice, instead of the chosen round.
 """
 
 import argparse
@@ -13,8 +16,9 @@ import pygame
 import torch
 
 from attempt import Attempt
-from body import build_body, load_climber_measurements
-from chosen_climber import load_climbers
+from body import build_body
+from body_options import read_options
+from chosen_climber import UnknownRoundError, load_climbers
 from climber_picture import draw_climber
 from drawing import (
     MARGIN,
@@ -50,6 +54,7 @@ class NetworkReplay:
     attempt: Attempt
     player: Player
     predictions: list  # one for every move played
+    round_number: int  # the round of practice of the climber
 
 
 def make_replay(seed, body, config, climbers):
@@ -57,7 +62,8 @@ def make_replay(seed, body, config, climbers):
     wall = make_random_wall(seed)
     attempt = climb(wall, body, config, climbers.chosen)
     player = make_player(seed, wall, body, config, attempt)
-    return NetworkReplay(attempt, player, predict_moves(player.playback, climbers))
+    predictions = predict_moves(player.playback, climbers)
+    return NetworkReplay(attempt, player, predictions, climbers.round_number)
 
 
 def predict_moves(playback, climbers):
@@ -112,6 +118,7 @@ def draw_replay(surface, replay, wall_picture):
 
     x = panel_x(surface)
     y = draw_text(surface, f"Wall {run.seed}", x, MARGIN, 26)
+    y = draw_text(surface, f"Practice round {replay.round_number}", x, y, 26)
     moves = len(replay.attempt.moves)
     y = draw_text(surface, f"Move {frame.move_number} of {moves}", x, y, 26)
     y = draw_bars(
@@ -160,9 +167,18 @@ def show(replay):
         replay.player.advance(min(clock.tick(60) / 1000, 0.1))
 
 
-def load_replay(seed, measurements):
+def add_round_option(parser):
+    parser.add_argument(
+        "--round",
+        type=int,
+        help="the round of practice, for example 0 (default: the chosen round)",
+    )
+
+
+def load_replay(seed, measurements, round_number=None):
     """Load everything, check it, and climb the wall of this seed.
 
+    Without a round_number, the climber is the one of the chosen round.
     If something is missing or has changed, the script stops with a message.
     """
     torch.set_num_threads(1)
@@ -172,7 +188,7 @@ def load_replay(seed, measurements):
         body = build_body(measurements)
         config = load_config(PROJECT_FOLDER / "config.json")
         own_body = describe_body(body, measurements["height"])
-        climbers = load_climbers(measurements, asdict(config), own_body)
+        climbers = load_climbers(measurements, asdict(config), own_body, round_number)
         if not is_usable(make_random_wall(seed), body, config):
             sys.exit(f"The climber cannot hold the start of wall {seed}. Try another.")
 
@@ -182,16 +198,22 @@ def load_replay(seed, measurements):
         return replay
     except FileNotFoundError as error:
         sys.exit(f"{error.filename} is missing. The README says how to make it.")
-    except (OutOfDateError, ReplayError, SecretWallError) as error:
+    except (
+        OutOfDateError,
+        ReplayError,
+        SecretWallError,
+        UnknownRoundError,
+    ) as error:
         sys.exit(str(error))
 
 
-def main():
+def main(arguments=None):
     parser = argparse.ArgumentParser(description="Watch the network climb a wall.")
     parser.add_argument("--seed", type=int, required=True, help="for example 20000")
-    seed = parser.parse_args().seed
+    add_round_option(parser)
+    options, measurements = read_options(parser, arguments)
 
-    replay = load_replay(seed, load_climber_measurements(PROJECT_FOLDER))
+    replay = load_replay(options.seed, measurements, options.round)
     try:
         show(replay)
     finally:

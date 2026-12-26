@@ -2,7 +2,8 @@
 
 python make_gif.py --seed 20000
 
-With --weight and --strength, both in kg, another climber makes the climb.
+With --weight and --strength, both in kg, another climber makes the climb. With
+--round 0 it is the climber of that round of practice, instead of the chosen round.
 """
 
 import argparse
@@ -16,7 +17,7 @@ from drawing import window_size
 from final_comparison import PROJECT_FOLDER
 from pictures import WallPicture
 from playback import DROP_TIME, HANG_TIME, LAND_TIME, REST_TIME, SLIDE_TIME
-from replay_network import draw_replay, load_replay
+from replay_network import add_round_option, draw_replay, load_replay
 
 FRAMES_PER_SECOND = 20
 END_TIME = 1  # seconds of standing still at the end
@@ -91,9 +92,10 @@ def main(arguments=None):
     parser.add_argument(
         "--output", type=Path, default=PROJECT_FOLDER / "docs" / "climb.gif"
     )
+    add_round_option(parser)
     options, measurements = read_options(parser, arguments)
 
-    save_gif(load_replay(options.seed, measurements), options.output)
+    save_gif(load_replay(options.seed, measurements, options.round), options.output)
     megabytes = options.output.stat().st_size / 1_000_000
     print(f"Saved {options.output} ({megabytes:.1f} MB)")
     if megabytes > MAX_MEGABYTES:

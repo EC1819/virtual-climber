@@ -59,7 +59,10 @@ def test_a_test_wall_is_refused_until_its_test_was_run(seed, no_results):
     "arguments, weight, strength",
     [([], 70, 35), (["--weight", "60", "--strength", "18"], 60, 18)],
 )
-def test_weight_and_strength(arguments, weight, strength, tmp_path, monkeypatch, capsys):
+@pytest.mark.parametrize("round_number", [None, 0, 2])
+def test_weight_strength_and_round(
+    arguments, weight, strength, round_number, tmp_path, monkeypatch, capsys
+):
     own = {"height": 160, "weight": 70, "hand_strength": 35}
     made = []
 
@@ -71,7 +74,10 @@ def test_weight_and_strength(arguments, weight, strength, tmp_path, monkeypatch,
     monkeypatch.setattr(make_gif, "load_replay", lambda *about: about)
     monkeypatch.setattr(make_gif, "save_gif", fake_save_gif)
     path = tmp_path / "fall.gif"
+    if round_number is not None:
+        arguments = [*arguments, "--round", str(round_number)]
     make_gif.main(["--seed", "3", "--output", str(path), *arguments])
 
-    assert made == [(3, {"height": 160, "weight": weight, "hand_strength": strength})]
+    measurements = {"height": 160, "weight": weight, "hand_strength": strength}
+    assert made == [(3, measurements, round_number)]
     assert str(path) in capsys.readouterr().out

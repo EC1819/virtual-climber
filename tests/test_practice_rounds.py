@@ -12,7 +12,12 @@ import own_climbs
 import practice_rounds
 import train_network
 from body import build_body, lengths_only, load_climber_measurements
-from chosen_climber import load_climbers, load_climbing_settings, network_paths
+from chosen_climber import (
+    UnknownRoundError,
+    load_climbers,
+    load_climbing_settings,
+    network_paths,
+)
 from features import FEATURE_COUNT, WASTE_FEATURE_COUNT, describe_body
 from network import (
     MoveNetwork,
@@ -123,14 +128,15 @@ def test_climbers_get_the_networks_and_level_of_their_round(folder, monkeypatch)
         assert same_weights(climbers.network, network)
         assert same_weights(climbers.waste_network, waste_network)
         assert used_levels.pop() == levels[expected]
+        assert climbers.round_number == expected
 
 
 @pytest.mark.parametrize("round_number", [-1, 1])
 def test_a_round_without_a_level_is_an_error(folder, round_number):
     save_untrained(round_number)
     write_climbing(folder, 0, [0.8])
-    message = f"no confidence level for round {round_number}"
-    with pytest.raises(ValueError, match=message):
+    message = f"no round {round_number}. The last round in climbing.json is round 0"
+    with pytest.raises(UnknownRoundError, match=message):
         load_climbers(OWN, SETTINGS, OWN_BODY, round_number)
 
 
