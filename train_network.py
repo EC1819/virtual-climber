@@ -53,6 +53,17 @@ class Epoch:
     validation_accuracy: float
 
 
+def models_folder(round_number=0):
+    """Where the networks of a round are. Round 0 is before any practice in rounds."""
+    if round_number == 0:
+        return MODELS_FOLDER
+    return MODELS_FOLDER / f"round_{round_number}"
+
+
+def move_network_path(round_number=0):
+    return models_folder(round_number) / "move_network.pt"
+
+
 def load_examples(name, measurements, config):
     path = DATA_FOLDER / f"{name}.npz"
     with np.load(path) as data:
@@ -108,6 +119,14 @@ def train(network, training, validation):
                 flush=True,
             )
     return history
+
+
+def train_move_network(training, validation):
+    """Train a new network from the beginning. Also returns what train returns."""
+    torch.manual_seed(SEED)
+    network = MoveNetwork()
+    history = train(network, training, validation)
+    return network, history
 
 
 def print_confusion_matrix(says_works, worked):
@@ -234,9 +253,7 @@ def main():
     baseline_history = train(LogisticRegression(), training, validation)
 
     print("\nThe network")
-    torch.manual_seed(SEED)
-    network = MoveNetwork()
-    history = train(network, training, validation)
+    network, history = train_move_network(training, validation)
 
     print("\nAccuracy on the validation data")
     print(f'always "fell"         {always_fell:.1%}')
@@ -244,9 +261,7 @@ def main():
     print(f"network               {history[-1].validation_accuracy:.1%}")
 
     MODELS_FOLDER.mkdir(exist_ok=True)
-    save_network(
-        MODELS_FOLDER / "move_network.pt", network, measurements, settings
-    )
+    save_network(move_network_path(), network, measurements, settings)
     save_loss_chart(
         MODELS_FOLDER / "loss.png",
         [epoch.training_loss for epoch in history],

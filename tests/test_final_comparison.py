@@ -31,7 +31,8 @@ from test_rules import BODY, CONFIG, OWN_BODY
 SEEDS = [0, 1, 2, 3]  # not in any of the three groups
 CLIMBING = {
     "confidence_level": 0.5,
-    "waste_confidence_level": 0.5,
+    "round": 0,
+    "waste_confidence_levels": [0.5],
     "use_waste_network": True,
 }
 SMALL_EVOLUTION = EvolutionConfig(

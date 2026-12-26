@@ -9,6 +9,9 @@ The decision was fixed before seeing any results:
   the best level. If equal: fewer falls, then the higher level.
 - Keep the new network only if that average is higher than the old rule's finishes.
 - If it is kept, use seed 0, even if another seed did better.
+
+This is about the networks of round 0. So climbing.json always starts again at round
+0, without the levels of later rounds.
 """
 
 import json
@@ -156,7 +159,8 @@ def main():
     decision = {
         "confidence_level": old_level,  # of the old rule
         "use_waste_network": keep,
-        "waste_confidence_level": level,
+        "round": 0,
+        "waste_confidence_levels": [level],  # one for each round
     }
     with open(CLIMBING_CONFIG, "w", encoding="utf-8") as file:
         json.dump(decision, file, indent=2)

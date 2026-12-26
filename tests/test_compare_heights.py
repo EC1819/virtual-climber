@@ -20,7 +20,8 @@ OWN = {"height": 160, "arm_span": None}
 CLIMBING = {
     "confidence_level": 0.9,
     "use_waste_network": True,
-    "waste_confidence_level": 0.9,
+    "round": 0,
+    "waste_confidence_levels": [0.9],
 }
 
 

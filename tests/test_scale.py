@@ -7,6 +7,7 @@ import pytest
 import torch
 
 import chosen_climber
+import train_network
 from body import build_body, scale_measurements
 from features import OwnBody, describe_body, move_features, waste_features
 from network import WASTE_SCALE, MoveNetwork, WasteNetwork, save_network
@@ -104,14 +105,12 @@ def test_every_network_gets_the_scaled_numbers():
 @pytest.fixture
 def saved_networks(tmp_path, monkeypatch):
     """Two untrained networks, saved as if they were trained for OWN."""
+    monkeypatch.setattr(train_network, "MODELS_FOLDER", tmp_path)
     torch.manual_seed(0)
-    for name, network in (
-        ("MOVE_NETWORK_PATH", MoveNetwork()),
-        ("WASTE_NETWORK_PATH", WasteNetwork()),
-    ):
-        path = tmp_path / f"{name}.pt"
+    networks = MoveNetwork(), WasteNetwork()
+    for path, network in zip(chosen_climber.network_paths(), networks):
+        path.parent.mkdir(exist_ok=True)
         save_network(path, network, OWN, asdict(CONFIG))
-        monkeypatch.setattr(chosen_climber, name, path)
 
 
 def test_climbs_at_own_height_are_exactly_the_same(saved_networks):

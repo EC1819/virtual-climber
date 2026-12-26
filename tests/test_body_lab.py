@@ -11,6 +11,7 @@ import body_options
 import body_sliders
 import chosen_climber
 import drawing
+import train_network
 from attempt import FINISHED
 from body import load_climber_measurements
 from body_lab import (
@@ -414,7 +415,9 @@ def saved_files(tmp_path, monkeypatch):
     path = tmp_path / "climber.json"
     path.write_text(json.dumps(OWN), encoding="utf-8")
     before = path.read_bytes()
-    move_path, waste_path = tmp_path / "move.pt", tmp_path / "waste.pt"
+    monkeypatch.setattr(train_network, "MODELS_FOLDER", tmp_path)
+    move_path, waste_path = chosen_climber.network_paths()
+    move_path.parent.mkdir(exist_ok=True)
     save_network(move_path, MoveNetwork(), OWN, asdict(CONFIG))
     save_network(waste_path, WasteNetwork(), OWN, asdict(CONFIG))
 
@@ -425,8 +428,6 @@ def saved_files(tmp_path, monkeypatch):
         loaded.append(path)
         return real_load_network(path, *others)
 
-    monkeypatch.setattr(chosen_climber, "MOVE_NETWORK_PATH", move_path)
-    monkeypatch.setattr(chosen_climber, "WASTE_NETWORK_PATH", waste_path)
     monkeypatch.setattr(chosen_climber, "load_network", watched_load_network)
     monkeypatch.setattr(body_lab, "load_config", lambda path: CONFIG)
     monkeypatch.setattr(

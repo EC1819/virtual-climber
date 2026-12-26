@@ -38,7 +38,8 @@ from test_rules import BODY, CONFIG
 SEEDS = range(6)  # not in any group
 CLIMBING = {
     "confidence_level": 0.5,
-    "waste_confidence_level": 0.5,
+    "round": 0,
+    "waste_confidence_levels": [0.5],
     "use_waste_network": True,
 }
 

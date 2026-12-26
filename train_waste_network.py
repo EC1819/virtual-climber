@@ -17,15 +17,14 @@ from network import (
     save_network,
 )
 from rules import load_config
-from train_network import BATCH_SIZE, SCHEDULE, load_examples
+from train_network import BATCH_SIZE, SCHEDULE, load_examples, models_folder
 
 PROJECT_FOLDER = Path(__file__).parent
-MODELS_FOLDER = PROJECT_FOLDER / "models"
 WASTE_NETWORK_SEEDS = (0, 1, 2)
 
 
-def waste_network_path(seed):
-    return MODELS_FOLDER / f"waste_network_{seed}.pt"
+def waste_network_path(seed, round_number=0):
+    return models_folder(round_number) / f"waste_network_{seed}.pt"
 
 
 def errors(predictions, wastes):
@@ -63,6 +62,14 @@ def train_waste(network, training, name="network"):
     return history
 
 
+def train_energy_network(seed, training):
+    """Train a new network from the beginning."""
+    torch.manual_seed(seed)
+    network = WasteNetwork()
+    train_waste(network, training, f"seed {seed}")
+    return network
+
+
 def train_seed(seed):
     """Train and save the network of one seed. Returns its validation errors."""
     torch.set_num_threads(1)  # always gives the same result
@@ -71,10 +78,8 @@ def train_seed(seed):
     training = load_examples("waste_training", measurements, settings)
     validation = load_examples("waste_validation", measurements, settings)
 
-    torch.manual_seed(seed)
-    network = WasteNetwork()
-    train_waste(network, training, f"seed {seed}")
-    MODELS_FOLDER.mkdir(exist_ok=True)
+    network = train_energy_network(seed, training)
+    models_folder().mkdir(exist_ok=True)
     save_network(waste_network_path(seed), network, measurements, settings)
     return errors(predict_waste(network, validation.features), validation.labels)
 
@@ -105,7 +110,7 @@ def main():
         rows[f"network, seed {seed}"] = seed_errors
     for name, (average, squared) in rows.items():
         print(f"{name:34}{average:14.2f}{squared:15.2f}")
-    print(f"\nSaved the networks in {MODELS_FOLDER}")
+    print(f"\nSaved the networks in {models_folder()}")
 
 
 if __name__ == "__main__":

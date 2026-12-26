@@ -7,15 +7,13 @@ import json
 from dataclasses import dataclass
 from typing import Callable
 
-from compare_climbers import CLIMBING_CONFIG, PROJECT_FOLDER
+from compare_climbers import CLIMBING_CONFIG
 from compare_rules import SEED_TO_KEEP
 from features import OwnBody
 from network import MoveNetwork, WasteNetwork, load_network
 from network_climber import lowest_waste_chooser, network_chooser
+from train_network import move_network_path
 from train_waste_network import waste_network_path
-
-MOVE_NETWORK_PATH = PROJECT_FOLDER / "models" / "move_network.pt"
-WASTE_NETWORK_PATH = waste_network_path(SEED_TO_KEEP)
 
 
 @dataclass(frozen=True)
@@ -37,9 +35,35 @@ def load_climbing_settings():
         return json.load(file)
 
 
+def network_paths(round_number=None):
+    """The files of the first network and the energy network of a round.
+
+    Without a number, it is the round in climbing.json.
+    """
+    if round_number is None:
+        round_number = load_climbing_settings()["round"]
+    return move_network_path(round_number), waste_network_path(
+        SEED_TO_KEEP, round_number
+    )
+
+
+def waste_confidence_level(climbing):
+    """The level of the round in these settings."""
+    round_number = climbing["round"]
+    levels = climbing["waste_confidence_levels"]
+    # Without this check, round -1 would quietly get the last level of the list.
+    if not 0 <= round_number < len(levels):
+        raise ValueError(
+            f"There is no confidence level for round {round_number} in "
+            f"{CLIMBING_CONFIG.name}, only for {len(levels)} round(s) from round 0"
+        )
+    return levels[round_number]
+
+
 def build_climbers(network, waste_network, climbing, own_body):
     """climbing is a dictionary with the settings of climbing.json.
 
+    Its round only decides the confidence level. The networks are already loaded.
     own_body is explained in features.py. Both climbers get the same one.
     """
     return NetworkClimbers(
@@ -47,21 +71,24 @@ def build_climbers(network, waste_network, climbing, own_body):
         waste_network=waste_network,
         height_rule=network_chooser(network, climbing["confidence_level"], own_body),
         energy_rule=lowest_waste_chooser(
-            network, waste_network, climbing["waste_confidence_level"], own_body
+            network, waste_network, waste_confidence_level(climbing), own_body
         ),
         use_waste_network=climbing["use_waste_network"],
         own_body=own_body,
     )
 
 
-def load_climbers(measurements, settings, own_body):
+def load_climbers(measurements, settings, own_body, round_number=None):
     """Both climbers, for these settings of config.json.
 
     measurements are always my own, because the networks practiced with my lengths.
     own_body is about the climber that climbs now, who may have another height.
+    Without a round_number, it is the round in climbing.json.
     """
-    network = load_network(MOVE_NETWORK_PATH, measurements, settings)
-    waste_network = load_network(
-        WASTE_NETWORK_PATH, measurements, settings, WasteNetwork
-    )
-    return build_climbers(network, waste_network, load_climbing_settings(), own_body)
+    climbing = load_climbing_settings()
+    if round_number is not None:
+        climbing["round"] = round_number
+    move_path, waste_path = network_paths(climbing["round"])
+    network = load_network(move_path, measurements, settings)
+    waste_network = load_network(waste_path, measurements, settings, WasteNetwork)
+    return build_climbers(network, waste_network, climbing, own_body)

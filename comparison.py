@@ -21,10 +21,9 @@ import torch
 from attempt import FINISHED
 from body import lengths_only, load_climber_measurements
 from chosen_climber import (
-    MOVE_NETWORK_PATH,
-    WASTE_NETWORK_PATH,
     load_climbers,
     load_climbing_settings,
+    network_paths,
 )
 from final_comparison import describe_attempt, fingerprint, save
 from network import OutOfDateError, check_up_to_date
@@ -208,8 +207,7 @@ def run_test(comparison, measurements, config):
         "config": settings,
         "climbing": load_climbing_settings(),
         "networks": {
-            path.name: fingerprint(path)
-            for path in (MOVE_NETWORK_PATH, WASTE_NETWORK_PATH)
+            path.name: fingerprint(path) for path in network_paths()
         },
     }
 

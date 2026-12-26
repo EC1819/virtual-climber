@@ -23,10 +23,9 @@ import torch
 from attempt import FINISHED, OUT_OF_MOVES
 from body import build_body, load_climber_measurements
 from chosen_climber import (
-    MOVE_NETWORK_PATH,
-    WASTE_NETWORK_PATH,
     load_climbers,
     load_climbing_settings,
+    network_paths,
 )
 from evolution import evolve, load_evolution_config
 from features import describe_body
@@ -263,8 +262,7 @@ def run(trial):
         "evolution": {**asdict(evolution), "seed": EVOLUTION_SEED},
         "climbing": load_climbing_settings(),
         "networks": {
-            path.name: fingerprint(path)
-            for path in (MOVE_NETWORK_PATH, WASTE_NETWORK_PATH)
+            path.name: fingerprint(path) for path in network_paths()
         },
     }
 
