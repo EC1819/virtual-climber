@@ -1,14 +1,16 @@
 # virtual-climber
 
-| One hand can hold 40 kg | One hand can hold 18 kg |
+| Before practicing on its own climbs | After three rounds of practice |
 |---|---|
-| ![The strong climber reaches the red finish hold](docs/climb.gif) | ![The weak climber falls on its sixth move](docs/fall.gif) |
+| ![The climber reaches for the red finish hold and falls](docs/before_practice.gif) | ![The climber first moves its foot up, and then reaches the finish](docs/after_practice.gif) |
 
-The same wall and the same body of 60 kg, with strong and with weak hands. Both climbers get one attempt on a random wall they did not practice on, and make the same first five moves. Then the weak hands can't hold the weight.
+The same wall and the same body: 60 kg, and 30 kg per hand. Both climbers get one attempt on a random wall they did not practice on, and make the same first five moves. Then the left one reaches for the finish too early and falls. The right one [learned from its own falls](#learning-from-its-own-falls), and first puts its foot higher.
+
+This wall was picked to show the difference. Practice doesn't help on every wall: in [the fair test](#the-fair-test-of-practice), the climber finished 80% of the climbs after practice, against 72% before.
 
 A 2D climber tries a climbing wall, falls, and tries again. The rules are 2D, but the drawing uses depth to bend the elbows and knees. Over many generations, an evolutionary algorithm helps it climb better.
 
-**Status:** finished. In version one you can move the climber by hand, measure random climbers, evolve better ones, replay them, and compare them on four walls. Version two is a climber that gets one attempt on a wall it has never seen, using two small neural networks. It finished 175 of 215 new walls (81%) in [the final test](#the-final-test), before the climber had a weight. Now it has [a weight and a hand strength](#weight-and-strength), with a fair test of its own. There is also a window where you can [change the climber's body](#change-the-body). Climbing at other heights had [its own fair test](#the-fair-test-of-other-heights).
+**Status:** finished. In version one you can move the climber by hand, measure random climbers, evolve better ones, replay them, and compare them on four walls. Version two is a climber that gets one attempt on a wall it has never seen, using two small neural networks. It finished 175 of 215 new walls (81%) in [the final test](#the-final-test), before the climber had a weight. Now it has [a weight and a hand strength](#weight-and-strength), with a fair test of its own. The newest part is that it [learns from its own falls](#learning-from-its-own-falls), which made it finish more new walls. There is also a window where you can [change the climber's body](#change-the-body). Climbing at other heights had [its own fair test](#the-fair-test-of-other-heights).
 
 ## Run it
 
@@ -146,6 +148,8 @@ Version two uses random walls, split by seed so that no wall is in two groups:
 - test: seeds 40000 to 40249
 - height test: seeds 50000 to 50129, only for [the fair test of other heights](#the-fair-test-of-other-heights)
 - strength test: seeds 60000 to 60129, only for [the fair test of strength](#the-fair-test-of-strength)
+- practice on its own climbs: seeds 2000 to 3499, 500 for each round of [learning from its own falls](#learning-from-its-own-falls)
+- practice test: seeds 70000 to 70129, only for [the fair test of practice](#the-fair-test-of-practice)
 
 The test group first used seeds 30000 to 30249. An early experiment outside this repository had already used those walls, so they were replaced before any climber here was tested on them.
 
@@ -165,13 +169,15 @@ On every training and validation wall, two climbers try 1,000 random moves each.
 
 ## The network
 
+> This part and the next two are about **round 0**: the networks that only had random practice. The climber that is used now [practiced on its own climbs](#learning-from-its-own-falls) after that.
+
 ```
 .venv\Scripts\python train_network.py
 ```
 
 This trains a small PyTorch network on the practice data in about two minutes. It saves the network and a chart of the loss in `models/`. That folder is not in Git, because the network learns from the measurements in `climber.json`.
 
-If you change your weight or hand strength later, the networks don't have to practice again. Only run `solve_walls.py` again, because which walls can be climbed does depend on them. If you change a length, everything has to be made again.
+If you change your weight or hand strength later, the networks don't have to practice again. Only run `solve_walls.py` again, because which walls can be climbed does depend on them. If you change a length, everything has to be made again, also the rounds of practice.
 
 Accuracy on the validation walls, which the network never trained on:
 
@@ -204,6 +210,8 @@ The last row is not a fair climber. It shows how far the height rule gets when i
 
 ## The second network: wasting less energy
 
+> This part also shows **round 0**, at the confidence level that was chosen at that time.
+
 ```
 .venv\Scripts\python waste_data.py
 .venv\Scripts\python train_waste_network.py
@@ -214,7 +222,7 @@ The most common failure above is running out of energy. So a second network pred
 
 - `waste_data.py` makes the examples from the training and validation walls, with the same two climbers per wall as the practice data. It takes about two minutes, and saves them in `data/`.
 - `train_waste_network.py` trains the network three times, with seeds 0, 1 and 2, and saves all three in `models/`.
-- `compare_rules.py` compares two rules. The old rule plays the highest move the first network is sure about. The new rule plays the one with the lowest predicted waste. It saves the decision in `climbing.json`. Run it again after `compare_climbers.py`, which rewrites that file.
+- `compare_rules.py` compares two rules. The old rule plays the highest move the first network is sure about. The new rule plays the one with the lowest predicted waste. It saves the decision in `climbing.json`. Run it again after `compare_climbers.py`, which rewrites that file. Both start again at round 0, so run `compare_rounds.py` after them to choose [a round of practice](#which-round-is-the-best) again.
 
 Average error on the validation walls, in units of energy:
 
@@ -243,7 +251,7 @@ This network helps much more than it did with the old rules, where it finished l
 
 ## The final test
 
-> This test ran **before the climber had a weight and a hand strength**. Its numbers belong to those old rules and the networks of that time, so don't compare them with the tables above. The code of that moment has the Git tag `before-strength`.
+> This test ran **before the climber had a weight and a hand strength**. Its numbers belong to those old rules and the networks of that time, so don't compare them with the tables above. The code of that moment has the Git tag `before-strength`. It also ran before the climber [practiced on its own climbs](#learning-from-its-own-falls).
 
 ```
 .venv\Scripts\python final_comparison.py
@@ -294,22 +302,24 @@ The solver first finds which of the 130 validation walls each height can climb. 
 
 | Height | Climbable walls | Distances | Finished | Fell | Out of energy |
 |---|---|---|---|---|---|
-| 140 cm | 73 | not rescaled | 2 | 70 | 1 |
-| | | rescaled | **39** | 23 | 11 |
-| 150 cm | 90 | not rescaled | 25 | 63 | 2 |
-| | | rescaled | **61** | 21 | 8 |
-| 160 cm | 101 | not rescaled | 80 | 14 | 7 |
-| | | rescaled | 80 | 15 | 6 |
-| 170 cm | 109 | not rescaled | 87 | 10 | 12 |
-| | | rescaled | **96** | 10 | 3 |
-| 180 cm | 112 | not rescaled | 87 | 9 | 16 |
-| | | rescaled | **98** | 11 | 3 |
-| 190 cm | 114 | not rescaled | 81 | 16 | 17 |
-| | | rescaled | **100** | 10 | 4 |
-| 200 cm | 123 | not rescaled | 78 | 21 | 24 |
-| | | rescaled | **111** | 6 | 6 |
-| **All heights** | 722 | not rescaled | 440 | 203 | 79 |
-| | | rescaled | **585** | 96 | 41 |
+| 140 cm | 73 | not rescaled | 3 | 68 | 2 |
+| | | rescaled | **43** | 18 | 12 |
+| 150 cm | 90 | not rescaled | 26 | 60 | 4 |
+| | | rescaled | **67** | 16 | 7 |
+| 160 cm | 101 | not rescaled | 86 | 4 | 11 |
+| | | rescaled | 86 | 4 | 11 |
+| 170 cm | 109 | not rescaled | 86 | 2 | 21 |
+| | | rescaled | **99** | 3 | 7 |
+| 180 cm | 112 | not rescaled | 86 | 6 | 20 |
+| | | rescaled | **102** | 5 | 5 |
+| 190 cm | 114 | not rescaled | 79 | 14 | 21 |
+| | | rescaled | **109** | 1 | 4 |
+| 200 cm | 123 | not rescaled | 76 | 22 | 25 |
+| | | rescaled | **114** | 0 | 9 |
+| **All heights** | 722 | not rescaled | 442 | 176 | 104 |
+| | | rescaled | **620** | 47 | 55 |
+
+This table was made with the climber of today, after [practice on its own climbs](#learning-from-its-own-falls).
 
 - **Compare the two rows of one height, not one height with another.** Every height has its own list of climbable walls.
 - **Rescaling helps at every height except 160 cm.** That is almost the original height of 160.7 cm, so the numbers barely change.
@@ -319,7 +329,7 @@ The solver first finds which of the 130 validation walls each height can climb. 
 
 ### The fair test of other heights
 
-> This test also ran **with the old rules**, before the climber had a weight. Its numbers belong to the Git tag `before-strength`.
+> This test also ran **with the old rules**, before the climber had a weight and before it practiced on its own climbs. Its numbers belong to the Git tag `before-strength`, so don't compare them with the table above.
 
 ```
 .venv\Scripts\python compare_heights.py --test
@@ -359,6 +369,12 @@ Like the table above, the first comparison used the validation walls, which had 
 
 ## Weight and strength
 
+| One hand can hold 40 kg | One hand can hold 18 kg |
+|---|---|
+| ![The strong climber reaches the red finish hold](docs/climb.gif) | ![The weak climber falls on its sixth move](docs/fall.gif) |
+
+The same wall and the same body of 60 kg, with strong and with weak hands. Both climbers make the same first five moves. Then the weak hands can't hold the weight. This is the climber from before [practice on its own climbs](#learning-from-its-own-falls).
+
 The climber has a weight, and a hand strength: the most that one hand can hold. In plain words, the rule is:
 
 - **The feet carry most of the weight, but the hands always do something.** The body hangs a little away from the wall and wants to tip backward, so the hands pull it in. The higher the hands are above the feet, the less they have to pull.
@@ -369,6 +385,8 @@ The climber has a weight, and a hand strength: the most that one hand can hold. 
 Only the strength divided by the weight matters. A climber of 60 kg with 30 kg hands can do exactly the same as one of 80 kg with 40 kg hands. So both networks get that one number, and [practiced](#practice-data) with many weights and strengths.
 
 ### The fair test of strength
+
+> This test ran **before the climber practiced on its own climbs**, so it shows round 0, at confidence level 0.8.
 
 ```
 .venv\Scripts\python compare_strengths.py --test
@@ -422,27 +440,125 @@ Each strip of boxes shows how the climb ends if only that one thing changes. [Ch
 - The networks practiced with my lengths only. Other heights are rescaled, but other proportions need new practice.
 - All five strengths climbed the same 130 walls, so the 429 climbs are not 429 separate tests.
 
+## Learning from its own falls
+
+At first, the networks only practiced with random moves. But the climber doesn't move at random: its own choices bring it into other situations, and there it makes mistakes that random practice didn't prepare it for. So now it also practices on its own climbs, in rounds. This method is called DAgger. One round has four steps:
+
+1. **Climb.** The climber of the round before climbs 500 new walls, with two random bodies per wall. During a climb it gets no help.
+2. **Ask what was right.** Afterwards, the rules say for every possible move in every situation it got into if it works. The solver says how much energy the working moves waste. The last situation before a fall is included.
+3. **Add the examples** to all the older ones. The random practice stays, so the networks don't forget the other situations.
+4. **Train new networks** from the beginning, on everything together.
+
+There are three rounds, and round 0 is the climber with only random practice. For the first network, the examples grew from 997,000 to 1,661,002.
+
+```
+.venv\Scripts\python practice_rounds.py
+.venv\Scripts\python compare_strengths.py
+.venv\Scripts\python compare_rounds.py
+```
+
+- `practice_rounds.py` does the three rounds in about 12 minutes. The networks of round 1 go into `models/round_1/`, and so on. It climbs with the confidence level of round 0. That was 0.8 when I ran it, so to repeat the same rounds, run `compare_rules.py` first.
+- `compare_strengths.py` is only needed once, because it solves the validation walls for the five strengths of [the strength test](#the-fair-test-of-strength).
+- `compare_rounds.py` chooses the round, and the best level of every round, and saves them in `climbing.json`. It takes about half a minute.
+
+### Which round is the best?
+
+Five strengths climbed the validation walls they can climb, which is 428 climbs. The numbers are averages of three energy networks:
+
+| Round | Confidence level | Finished | Fell | Out of energy |
+|---|---|---|---|---|
+| 0 | 0.8 | 305.33 | 70.00 | 52.67 |
+| 0 | 0.9 | 314.00 | 44.00 | 70.00 |
+| 0 | 0.95 | 291.33 | 27.00 | 109.67 |
+| 1 | 0.8 | 319.67 | 69.00 | 39.33 |
+| 1 | 0.9 | 322.00 | 44.00 | 62.00 |
+| 1 | 0.95 | 318.00 | 25.33 | 84.67 |
+| 2 | 0.8 | 335.00 | 65.00 | 28.00 |
+| 2 | 0.9 | 336.00 | 45.00 | 47.00 |
+| 2 | 0.95 | 330.67 | 30.00 | 67.33 |
+| 3 | 0.8 | 344.00 | 55.33 | 28.67 |
+| **3** | **0.9** | **349.00** | 26.33 | 52.67 |
+| 3 | 0.95 | 336.00 | 17.67 | 74.33 |
+
+**Round 3 is chosen, at level 0.9.** The rule was fixed before seeing any results: the most finishes, and the earliest round if equal. The winner was chosen on these same walls, so its number is a little flattering. That is why there is also a fair test.
+
+### The fair test of practice
+
+```
+.venv\Scripts\python compare_practice.py --test
+```
+
+The question was fixed first: over all five strengths together, does the climber finish more walls after practicing on its own climbs? The test ran once, on 130 walls that nothing had used before, and nothing was changed after seeing the result. "Before" is round 0 and "after" is round 3, both at level 0.9 and both knowing their real strength. The script saves the result in `results/practice_test.json`, and only shows it if you run it again. Without `--test`, it makes the same comparison on the validation walls.
+
+| One hand can hold | Climbable walls | Practice | Finished | Fell | Out of energy |
+|---|---|---|---|---|---|
+| 25% | 53 | before | 20 | 7 | 26 |
+| | | after | **28** | 6 | 19 |
+| 33% | 83 | before | 55 | 8 | 20 |
+| | | after | **62** | 5 | 16 |
+| 50% | 99 | before | 84 | 9 | 6 |
+| | | after | **86** | 6 | 7 |
+| 75% | 105 | before | 85 | 9 | 11 |
+| | | after | **89** | 9 | 7 |
+| 100% | 108 | before | 80 | 11 | 17 |
+| | | after | **93** | 7 | 8 |
+| **All strengths** | 448 | before | 324 | 44 | 80 |
+| | | after | **358** | 33 | 57 |
+
+The answer is yes. After practice, the climber finished 358 of 448 climbs (80%), against 324 (72%) before.
+
+What got better:
+
+- **It runs out of energy less often**: 57 times instead of 80. That is the biggest part of the gain.
+- **It falls a little less**: 33 times instead of 44. Falls because the hands were too weak went from 11 to 5.
+- **It saves some energy.** On the 306 climbs that both versions finished, it had 37.17 energy left on average instead of 33.74.
+
+What didn't:
+
+- **Practice doesn't help on every wall.** 52 climbs were finished only after practice, but 18 only before it.
+- **At 50% there is almost no difference**: 86 finishes instead of 84. At 75% it is 4 more. Differences that small can easily be luck.
+- **It still tries holds it can't reach.** Those falls only went from 31 to 27.
+- **The weakest climber still fails often.** At 25%, it finished 53% of the walls that can be climbed.
+
+### Limits of this practice
+
+- **It can't be copied to a real wall like this.** The practice needs the rules and the solver, which can judge every move the climber could have made. On a real wall you only find out what happened with the move you tried.
+- **It doesn't learn during a climb.** Falling on a wall doesn't change its next attempt there. The networks only change when they are trained again, after 500 walls.
+- The rounds and levels were chosen for my lengths and these five strengths.
+- All five strengths climbed the same 130 walls, so the 448 climbs are not 448 separate tests.
+
 ## Watch the network climb
 
 ```
 .venv\Scripts\python replay_network.py --seed 20000
 ```
 
-This shows the chosen climber on the random wall of that seed. The panel shows how sure the first network was that the current move works, and how much energy the second one expected it to waste. The guess can be a little below 0, although no real move wastes less than 0.
+This shows the chosen climber on the random wall of that seed. With `--weight` and `--strength`, both in kilograms, another climber makes the climb. With `--round 0`, you see the climber of that [round of practice](#learning-from-its-own-falls) instead of the chosen one. The panel shows the round, how sure the first network was that the current move works, and how much energy the second one expected it to waste. The guess can be a little below 0, although no real move wastes less than 0.
 
 - `Space`: pause. `R`: replay from the start.
 - `N`: show or hide the hold numbers.
-- Some validation walls to try: 20000 (it finishes), 20001 (it falls) and 20018 (it runs out of energy). These endings are for my measurements.
+- Some validation walls to try: 20000 (it finishes), 20044 (it falls) and 20018 (it runs out of energy). On 20001, it falls with `--weight 60 --strength 30 --round 0`, but without `--round 0` it finishes. These endings are for my measurements.
 - Test walls only work after their own test was run. The walls of the final test (seeds 40000 to 40249) are refused even then, if the climb is not the one that was saved. That is the case since the climber has a weight, because the networks practiced again.
 
 To save a climb as a GIF, without opening a window:
 
 ```
-.venv\Scripts\python make_gif.py --seed 20015 --weight 60 --strength 40
-.venv\Scripts\python make_gif.py --seed 20015 --weight 60 --strength 18 --output docs/fall.gif
+.venv\Scripts\python make_gif.py --seed 20087 --weight 60 --strength 30 --round 0 --output docs/before_practice.gif
+.venv\Scripts\python make_gif.py --seed 20087 --weight 60 --strength 30 --output docs/after_practice.gif
 ```
 
-These two commands made the GIFs at the top of this README. `--weight` and `--strength` are in kilograms. Without them, your own values are used. Without `--output`, the script saves `docs/climb.gif` and replaces the old one. Test walls follow the same rule as above.
+These two commands made the GIFs at the top of this README. `--weight`, `--strength` and `--round` work as above. Without them, you get your own values and the chosen round.
+
+The two GIFs in [Weight and strength](#weight-and-strength) are older:
+
+```
+.venv\Scripts\python make_gif.py --seed 20015 --weight 60 --strength 40 --round 0
+.venv\Scripts\python make_gif.py --seed 20015 --weight 60 --strength 18 --round 0 --output docs/fall.gif
+```
+
+These commands don't give exactly the same climbs anymore, and they would replace the files. The GIFs were made when round 0 had confidence level 0.8, and now it has 0.9. With that, the climber with weak hands runs out of energy instead of falling. The code and settings of commit `46db2ae` still make the old climbs, without the option `--round`.
+
+Without `--output`, the script saves `docs/climb.gif` and replaces the old one. Test walls follow the same rule as above.
 
 ## Change the body
 
@@ -473,7 +589,7 @@ The strip under each slider shows how the climb ends if only that one thing chan
 - `S`: ask the solver if this climber can climb this wall at all, and with how much energy left. This can take a few seconds.
 - `N`: show or hide the hold numbers.
 
-All three groups of test walls (seeds 40000 to 40249, 50000 to 50129 and 60000 to 60129) are always refused. This window writes no files.
+All four groups of test walls (seeds 40000 to 40249, 50000 to 50129, 60000 to 60129 and 70000 to 70129) are always refused. This window writes no files.
 
 ## Test it
 

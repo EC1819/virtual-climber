@@ -50,6 +50,19 @@ The strength test walls were used once, for that test. Don't use them to make ch
 
 The final test and the height test ran before this stage, with the old rules. That code has the Git tag `before-strength`.
 
+## Practice in rounds (finished)
+
+The climber practices on its own climbs (DAgger). The rules and the solver label every move in the situations it got into, and new networks are trained on all examples together. Round 0 only had random practice. Round 3 is chosen, at confidence level 0.9.
+
+1. Examples from its own climbs.
+2. Three rounds of practice, each with its own 500 walls (seeds 2000 to 3499 together).
+3. Choose the best round on the validation walls, and watch any round with `--round`.
+4. One fair test, on its own group of walls (seeds 70000 to 70129).
+
+The practice test walls were used once, for that test. Don't use them to make choices either.
+
+The final test, the height test and the strength test ran before this stage.
+
 ## Not in this version
 
 - Photos
