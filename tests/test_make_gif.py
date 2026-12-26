@@ -49,7 +49,7 @@ def test_the_climb_has_just_ended_after_climb_seconds(replay):
     assert frame_at(playback, end - 0.01) != last
 
 
-@pytest.mark.parametrize("seed", [40000, 60000])
+@pytest.mark.parametrize("seed", [40000, 60000, 70000])
 def test_a_test_wall_is_refused_until_its_test_was_run(seed, no_results):
     with pytest.raises(SystemExit, match="test wall"):
         load_replay(seed, {"height": 160})

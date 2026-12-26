@@ -6,6 +6,7 @@ import pytest
 from attempt import FINISHED, run_attempt
 from random_wall import (
     HEIGHT_TEST_SEEDS,
+    PRACTICE_TEST_SEEDS,
     STRENGTH_TEST_SEEDS,
     TEST_SEEDS,
     TRAINING_SEEDS,
@@ -18,7 +19,7 @@ from solve_walls import solve_seed
 from solver import cheapest_finish
 from test_rules import BODY, CONFIG
 
-MANY_SEEDS = range(500)  # not in any of the five groups
+MANY_SEEDS = range(500)  # not in any of the six groups
 
 
 def test_same_seed_gives_the_same_wall():
@@ -62,12 +63,13 @@ GROUPS = (
     TEST_SEEDS,
     HEIGHT_TEST_SEEDS,
     STRENGTH_TEST_SEEDS,
+    PRACTICE_TEST_SEEDS,
 )
 
 
 def test_groups_share_no_seeds():
-    assert [len(seeds) for seeds in GROUPS] == [500, 130, 250, 130, 130]
-    assert len(set().union(*GROUPS)) == 500 + 130 + 250 + 130 + 130
+    assert [len(seeds) for seeds in GROUPS] == [500, 130, 250, 130, 130, 130]
+    assert len(set().union(*GROUPS)) == 500 + 130 + 250 + 130 + 130 + 130
 
 
 def test_groups_never_change():
@@ -77,6 +79,7 @@ def test_groups_never_change():
         (40000, 40249),
         (50000, 50129),
         (60000, 60129),
+        (70000, 70129),
     ]
 
 

@@ -12,6 +12,7 @@ from pose import build_pose
 from practice_data import HAND_STRENGTHS, WEIGHTS
 from random_wall import (
     HEIGHT_TEST_SEEDS,
+    PRACTICE_TEST_SEEDS,
     STRENGTH_TEST_SEEDS,
     TEST_SEEDS,
     is_usable,
@@ -19,6 +20,9 @@ from random_wall import (
 )
 from rules import find_position, start_state
 from solve_walls import solve_seed
+
+# This window never shows a test wall, not even after its test was run.
+TEST_GROUPS = (TEST_SEEDS, HEIGHT_TEST_SEEDS, STRENGTH_TEST_SEEDS, PRACTICE_TEST_SEEDS)
 
 # The three things that can change, with the names they have in climber.json.
 HEIGHT = "height"
@@ -103,9 +107,7 @@ def feet_and_inches(height):
 
 
 def check_wall_allowed(seed):
-    if any(
-        seed in seeds for seeds in (TEST_SEEDS, HEIGHT_TEST_SEEDS, STRENGTH_TEST_SEEDS)
-    ):
+    if any(seed in seeds for seeds in TEST_GROUPS):
         raise RefusedWallError(
             f"Wall {seed} is a test wall. This window doesn't use those."
         )

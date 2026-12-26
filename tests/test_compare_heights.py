@@ -99,7 +99,8 @@ def watch_script(monkeypatch, folder, module, name, values):
     did = SimpleNamespace(own_bodies=[], climbs=[], folder=folder)
     seed_of = {}  # wall number in memory -> seed
 
-    def fake_load_climbers(measurements, settings, own_body):
+    def fake_load_climbers(measurements, settings, own_body, round_number):
+        assert round_number is None  # both versions are the chosen climber
         # The networks belong to my own body.
         assert lengths_only(measurements) == lengths_only(OWN)
         did.own_bodies.append(own_body)

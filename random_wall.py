@@ -13,6 +13,7 @@ VALIDATION_SEEDS = range(20000, 20130)
 TEST_SEEDS = range(40000, 40250)
 HEIGHT_TEST_SEEDS = range(50000, 50130)  # only for the test of other heights
 STRENGTH_TEST_SEEDS = range(60000, 60130)  # only for the test of other strengths
+PRACTICE_TEST_SEEDS = range(70000, 70130)  # only for the test of practice in rounds
 
 # Where the climber practices on its own climbs: new walls in every round.
 FIRST_OWN_CLIMB_SEED = 2000

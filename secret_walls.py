@@ -2,18 +2,25 @@
 
 from pathlib import Path
 
-from random_wall import HEIGHT_TEST_SEEDS, STRENGTH_TEST_SEEDS, TEST_SEEDS
+from random_wall import (
+    HEIGHT_TEST_SEEDS,
+    PRACTICE_TEST_SEEDS,
+    STRENGTH_TEST_SEEDS,
+    TEST_SEEDS,
+)
 
 RESULTS_FOLDER = Path(__file__).parent / "results"
 FINAL_TEST = RESULTS_FOLDER / "final_comparison.json"
 HEIGHT_TEST = RESULTS_FOLDER / "height_test.json"
 STRENGTH_TEST = RESULTS_FOLDER / "strength_test.json"
+PRACTICE_TEST = RESULTS_FOLDER / "practice_test.json"
 
 # The walls of each test, the file with its result, and how to run it
 TESTS = (
     (TEST_SEEDS, FINAL_TEST, "final_comparison.py"),
     (HEIGHT_TEST_SEEDS, HEIGHT_TEST, "compare_heights.py --test"),
     (STRENGTH_TEST_SEEDS, STRENGTH_TEST, "compare_strengths.py --test"),
+    (PRACTICE_TEST_SEEDS, PRACTICE_TEST, "compare_practice.py --test"),
 )
 
 

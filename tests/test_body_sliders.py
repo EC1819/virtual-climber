@@ -429,12 +429,12 @@ def test_nothing_writes_to_climber_json(make_lab, tmp_path):
 
 
 def test_test_walls_are_refused(make_lab):
-    for seed in (40000, 40249, 50000, 50129, 60000, 60129, -1):
+    for seed in (40000, 40249, 50000, 50129, 60000, 60129, 70000, 70129, -1):
         with pytest.raises(RefusedWallError):
             make_lab(seed)
 
     # From the walls next to them, the window stays where it is and says why.
-    for seed, step in ((39999, 1), (40250, -1), (59999, 1), (0, -1)):
+    for seed, step in ((39999, 1), (40250, -1), (59999, 1), (69999, 1), (0, -1)):
         lab = make_lab(seed)
         player = lab.player
         lab.change_wall(step)

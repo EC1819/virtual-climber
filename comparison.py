@@ -1,8 +1,8 @@
-"""Compare two versions of the chosen climber, for several bodies.
+"""Compare two versions of the climber, for several bodies.
 
-compare_heights.py and compare_strengths.py only say what they compare. This file
-does the work for both: the solver finds which walls each body can climb, and both
-versions get one attempt on each of those walls.
+compare_heights.py, compare_strengths.py and compare_practice.py only say what they
+compare. This file does the work for all of them: the solver finds which walls each
+body can climb, and both versions get one attempt on each of those walls.
 
 Without options, a comparison uses the validation walls. With --test it uses its own
 group of test walls. That runs only once: the result is saved and never replaced.
@@ -24,6 +24,7 @@ from chosen_climber import (
     load_climbers,
     load_climbing_settings,
     network_paths,
+    waste_confidence_level,
 )
 from final_comparison import describe_attempt, fingerprint, save
 from network import OutOfDateError, check_up_to_date
@@ -37,7 +38,7 @@ PROJECT_FOLDER = Path(__file__).parent
 
 @dataclass(frozen=True)
 class Comparison:
-    """Everything that is different between the two scripts."""
+    """Everything that is different between the scripts."""
 
     description: str  # for --help
     values: tuple  # the heights or strengths, as whole numbers
@@ -58,6 +59,10 @@ class Comparison:
     value_label: str
     version_title: str
     only_finished: dict  # from each version's name to "Finished only ..."
+
+    # Gives a dictionary from each version's name to its round of practice. Without
+    # it, both versions are the climber of the chosen round.
+    rounds: Callable | None = None
 
 
 def solve_value(comparison, value, seeds, measurements, config):
@@ -103,14 +108,17 @@ def solve_validation_walls(comparison, measurements, config):
 
 
 def load_choosers(comparison, measurements, settings):
-    """The chosen climber in both versions, for each value."""
+    """The climber in both versions, for each value."""
+    rounds = comparison.rounds() if comparison.rounds else {}
     choosers = {}
     for value in comparison.values:
         body = comparison.make_body(measurements, value)
-        # Both versions use the same networks. They only differ in their OwnBody.
+        # The versions differ in their OwnBody or in their round.
         own_bodies = comparison.own_bodies(body, measurements["height"])
         choosers[value] = {
-            version: load_climbers(measurements, settings, own_body).chosen
+            version: load_climbers(
+                measurements, settings, own_body, rounds.get(version)
+            ).chosen
             for version, own_body in own_bodies.items()
         }
     return choosers
@@ -189,6 +197,30 @@ def run_validation(comparison, measurements, config):
     return climb_walls(comparison, solved, choosers, measurements, config)
 
 
+def describe_networks(comparison):
+    """The fingerprints of the networks that climb.
+
+    If the versions have their own rounds, each one also gets its round and level.
+    """
+
+    def fingerprints(round_number=None):
+        return {path.name: fingerprint(path) for path in network_paths(round_number)}
+
+    if comparison.rounds is None:
+        return fingerprints()
+    climbing = load_climbing_settings()
+    return {
+        version: {
+            "round": round_number,
+            "waste_confidence_level": waste_confidence_level(
+                {**climbing, "round": round_number}
+            ),
+            "files": fingerprints(round_number),
+        }
+        for version, round_number in comparison.rounds().items()
+    }
+
+
 def run_test(comparison, measurements, config):
     """Run the fair test, and return everything we save about it."""
     settings = asdict(config)
@@ -206,14 +238,12 @@ def run_test(comparison, measurements, config):
         "measurements": measurements,
         "config": settings,
         "climbing": load_climbing_settings(),
-        "networks": {
-            path.name: fingerprint(path) for path in network_paths()
-        },
+        "networks": describe_networks(comparison),
     }
 
 
 def run_script(comparison, arguments=None):
-    """What both scripts do when they are started."""
+    """What each of these scripts does when it is started."""
     parser = argparse.ArgumentParser(description=comparison.description)
     parser.add_argument(
         "--test", action="store_true", help="the fair test, which runs only once"
