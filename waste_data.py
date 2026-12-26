@@ -62,11 +62,25 @@ def climber_examples(wall, climber, position_count, config, rng):
     wastes = []
     for state in picked:
         position, _ = cache.find_position(state)
-        for move, new_state, cost in moves_from[state]:
-            features.append(
-                waste_features(state, move, wall, position.hip_center, own_body)
-            )
-            wastes.append(wasted_energy(state, new_state, cost, needed))
+        more = position_examples(
+            state, moves_from[state], needed, wall, position.hip_center, own_body
+        )
+        features += more[0]
+        wastes += more[1]
+    return features, wastes
+
+
+def position_examples(state, working, needed, wall, hip_center, own_body):
+    """The examples of one position: every move that works from it.
+
+    working is what reachable_moves says about this state, and needed comes from
+    energy_needed. The state must be able to finish. own_climbs.py uses this too.
+    """
+    features = []
+    wastes = []
+    for move, new_state, cost in working:
+        features.append(waste_features(state, move, wall, hip_center, own_body))
+        wastes.append(wasted_energy(state, new_state, cost, needed))
     return features, wastes
 
 

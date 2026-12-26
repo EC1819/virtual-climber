@@ -44,13 +44,18 @@ class PracticeMove:
 
 
 def practice_climbers(seed, body):
-    """The climbers that practice on the wall of this seed.
+    """The climbers that practice on the wall of this seed."""
+    # The wall is made with random.Random(seed). Using that again would give the
+    # same random numbers, and the weight would depend on where the holds are.
+    return random_climbers(f"practice climbers {seed}", body)
+
+
+def random_climbers(text, body):
+    """The climbers for one wall. The same text always gives the same climbers.
 
     They all have the lengths of this body, but their own weight and hand strength.
     """
-    # The wall is made with random.Random(seed). Using that again would give the
-    # same random numbers, and the weight would depend on where the holds are.
-    rng = random.Random(f"practice climbers {seed}")
+    rng = random.Random(text)
     return [
         replace(
             body,

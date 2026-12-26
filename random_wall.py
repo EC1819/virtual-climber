@@ -1,4 +1,4 @@
-"""Make random walls from a seed, in five separate groups."""
+"""Make random walls from a seed, in separate groups."""
 
 import math
 import random
@@ -14,10 +14,23 @@ TEST_SEEDS = range(40000, 40250)
 HEIGHT_TEST_SEEDS = range(50000, 50130)  # only for the test of other heights
 STRENGTH_TEST_SEEDS = range(60000, 60130)  # only for the test of other strengths
 
+# Where the climber practices on its own climbs: new walls in every round.
+FIRST_OWN_CLIMB_SEED = 2000
+OWN_CLIMB_WALLS = 500  # in one round
+MOST_ROUNDS = 36  # one more would use the validation walls
+
 WIDTH = 200
 HEIGHT = 340
 FINISH_HOLD = 4
 MIN_HOLD_DISTANCE = 22  # cm; added holds must be further than this from all others
+
+
+def own_climb_seeds(round_number):
+    """The walls of one round of practice on own climbs. The first round is 1."""
+    if not 1 <= round_number <= MOST_ROUNDS:
+        raise ValueError(f"There is no round {round_number}, only 1 to {MOST_ROUNDS}")
+    first = FIRST_OWN_CLIMB_SEED + (round_number - 1) * OWN_CLIMB_WALLS
+    return range(first, first + OWN_CLIMB_WALLS)
 
 
 def make_random_wall(seed):

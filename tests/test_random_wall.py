@@ -12,6 +12,7 @@ from random_wall import (
     VALIDATION_SEEDS,
     is_usable,
     make_random_wall,
+    own_climb_seeds,
 )
 from solve_walls import solve_seed
 from solver import cheapest_finish
@@ -77,6 +78,22 @@ def test_groups_never_change():
         (50000, 50129),
         (60000, 60129),
     ]
+
+
+def test_own_climbs_have_their_own_walls():
+    assert own_climb_seeds(1) == range(2000, 2500)
+    assert own_climb_seeds(2) == range(2500, 3000)
+
+    rounds = [own_climb_seeds(number) for number in range(1, 11)]
+    assert len(set().union(*rounds)) == 10 * 500  # the rounds share no walls either
+    assert set().union(*rounds).isdisjoint(set().union(*GROUPS))
+
+
+def test_the_last_round_stops_before_the_validation_walls():
+    assert own_climb_seeds(36)[-1] == VALIDATION_SEEDS[0] - 1
+    for number in (0, 37):
+        with pytest.raises(ValueError, match=f"no round {number}"):
+            own_climb_seeds(number)
 
 
 def test_wall_with_a_start_nobody_can_hold_is_not_usable():
